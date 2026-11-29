@@ -6,6 +6,8 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const money = S.money;
+  const who = (f) => S.contactOf(f).name;
+  const whoPhone = (f) => S.contactOf(f).phone;
   const fmtDate = (iso) => (iso ? String(iso).split('-').reverse().join('.') : '');
   const shortDate = (iso) => { if (!iso) return ''; const p = iso.split('-'); return Number(p[2]) + ' ' + S.MONTHS_SHORT[Number(p[1]) - 1]; };
 
@@ -168,7 +170,7 @@
       '<div class="bars">' + months.map((m) => '<div class="barcol"><div class="bar in" title="Gelir ' + money(m.gelir) + '" style="height:' + Math.max(m.gelir ? 2 : 0, Math.round(m.gelir / max * 100)) + '%"></div><div class="bar out" title="Gider ' + money(m.gider) + '" style="height:' + Math.max(m.gider ? 2 : 0, Math.round(m.gider / max * 100)) + '%"></div></div>').join('') + '</div>' +
       '<div class="barlabels">' + months.map((m) => '<div>' + S.monthShort(m.period) + '</div>').join('') + '</div></div>' +
       '<div class="card grow1"><div class="card-h"><b>Geciken aidatlar</b></div>' +
-      (deb.length ? deb.slice(0, 5).map((d) => '<div class="lrow static"><span class="who"><b>' + esc(d.flat.name || 'Daire ' + d.flat.no) + '</b><small>Daire ' + esc(d.flat.no) + ' · ' + d.late.length + ' aylık borç</small></span><span class="amt warn">' + money(d.amount) + '</span></div>').join('') + '<a class="btn ghost full" href="#/mesaj">Hatırlatma mesajı hazırla</a>' : '<p class="empty">Geciken aidat yok.</p>') + '</div></section>' +
+      (deb.length ? deb.slice(0, 5).map((d) => '<div class="lrow static"><span class="who"><b>' + esc(who(d.flat) || 'Daire ' + d.flat.no) + '</b><small>Daire ' + esc(d.flat.no) + ' · ' + d.late.length + ' aylık borç</small></span><span class="amt warn">' + money(d.amount) + '</span></div>').join('') + '<a class="btn ghost full" href="#/mesaj">Hatırlatma mesajı hazırla</a>' : '<p class="empty">Geciken aidat yok.</p>') + '</div></section>' +
       '<section class="card"><div class="card-h"><b>Son hareketler</b><a href="#/kasa" class="link">Tümü</a></div>' +
       (moves.length ? moves.map(txRow).join('') : '<p class="empty">Henüz kayıt yok. “+ Yeni kayıt” ile başlayın.</p>') + '</section>';
   }
@@ -250,7 +252,7 @@
       '<div class="seg" role="radiogroup" aria-label="Tür"><label><input type="radio" name="type" value="gelir"' + (type === 'gelir' ? ' checked' : '') + '><span>Gelir</span></label><label><input type="radio" name="type" value="gider"' + (type === 'gider' ? ' checked' : '') + '><span>Gider</span></label></div>' +
       '<div class="two"><label class="f">Tarih<input type="date" name="date" required value="' + esc(t.date || S.isoDate(S.clock.today())) + '"></label><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required placeholder="0" value="' + esc(t.amount || t.amount === 0 ? String(t.amount).replace('.', ',') : '') + '"></label></div>' +
       '<label class="f">Kategori<select name="category">' + cats.map((c) => '<option' + (c === t.category ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + (t.category && !cats.includes(t.category) ? '<option selected data-legacy>' + esc(t.category) + '</option>' : '') + '</select></label>' +
-      '<div class="two"><label class="f aidat-only"' + (aidat ? '' : ' hidden') + '>Daire<select name="flatId"><option value="">Seçin</option>' + flats.map((f) => '<option value="' + f.id + '"' + (f.id === t.flatId ? ' selected' : '') + '>Daire ' + esc(f.no) + (f.name ? ' · ' + esc(f.name) : '') + '</option>').join('') + '</select></label><label class="f"><span class="per-lbl">' + (aidat ? 'Aidat dönemi' : 'Ay (isteğe bağlı)') + '</span><input type="month" name="period" value="' + esc(t.period || '') + '"></label></div>' +
+      '<div class="two"><label class="f aidat-only"' + (aidat ? '' : ' hidden') + '>Daire<select name="flatId"><option value="">Seçin</option>' + flats.map((f) => '<option value="' + f.id + '"' + (f.id === t.flatId ? ' selected' : '') + '>Daire ' + esc(f.no) + (who(f) ? ' · ' + esc(who(f)) : '') + '</option>').join('') + '</select></label><label class="f"><span class="per-lbl">' + (aidat ? 'Aidat dönemi' : 'Ay (isteğe bağlı)') + '</span><input type="month" name="period" value="' + esc(t.period || '') + '"></label></div>' +
       '<label class="f">Açıklama<input name="description" value="' + esc(t.description || '') + '"></label>' +
       '<div class="actions">' + (isNew ? '' : '<button type="button" class="btn danger" data-act="tx-del" data-id="' + t.id + '">Sil</button>') + '<span class="spacer"></span>' + (modal ? '<button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button>' : '') + '<button class="btn primary">Kaydet</button></div></form>';
   }
@@ -315,7 +317,7 @@
       kasaPeriodControls(months) +
       '<select aria-label="Tür" data-change="kasa-type">' + opts([['all', 'Tümü'], ['gelir', 'Gelir'], ['gider', 'Gider']], ui.kasaType) + '</select>' +
       '<select aria-label="Kategori" data-change="kasa-cat"><option value="all">Tüm kategoriler</option>' + opts(allCats.map((c) => [c, c]), ui.kasaCat) + '</select>' +
-        '<select aria-label="Daire" data-change="kasa-flat"><option value="all">Tüm daireler</option>' + opts(S.flats().map((f) => [f.id, 'Daire ' + f.no + (f.name || f.ownerName ? ' · ' + (f.name || f.ownerName) : '')]), ui.kasaFlat) + '</select></div>' +
+        '<select aria-label="Daire" data-change="kasa-flat"><option value="all">Tüm daireler</option>' + opts(S.flats().map((f) => [f.id, 'Daire ' + f.no + (who(f) ? ' · ' + who(f) : '')]), ui.kasaFlat) + '</select></div>' +
       '<div id="kasa-list">' + kasaListHtml() + '</div></section></div>';
   }
 
@@ -349,7 +351,7 @@
         if (S.isOverdue(p)) return '<td><button class="cell due" data-act="pay-open" data-flat="' + f.id + '" data-period="' + p + '" aria-label="Daire ' + esc(f.no) + ' ' + S.monthLabel(p) + ' borç">Borç</button></td>';
         return '<td><button class="cell fut" data-act="pay-open" data-flat="' + f.id + '" data-period="' + p + '" aria-label="Daire ' + esc(f.no) + ' ' + S.monthLabel(p) + ' henüz vadesi gelmedi">–</button></td>';
       }).join('');
-      return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + (f.name ? esc(f.name) : f.ownerName ? esc(f.ownerName) : '—') + '</th>' + cells + '</tr>';
+      return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + (who(f) ? esc(who(f)) : '—') + '</th>' + cells + '</tr>';
     }).join('') || '<tr><td colspan="13" class="empty">Eşleşen daire yok.</td></tr>';
     const rows = buildRows();
     aidatRows = buildRows;
@@ -363,7 +365,7 @@
     const f = S.flatById(flatId);
     const ex = S.txs().find((t) => t.type === 'gelir' && t.category === 'Aidat' && t.flatId === flatId && t.period === period);
     const dues = Number(S.get().settings.monthlyDues) || 0;
-    return '<form data-form="pay" data-flat="' + flatId + '" data-period="' + period + '" data-tx="' + (ex ? ex.id : '') + '"><h2>Daire ' + esc(f.no) + ' · ' + esc(S.monthLabel(period)) + '</h2><p class="sub">' + (f.name ? esc(f.name) : f.ownerName ? esc(f.ownerName) : '') + '</p>' +
+    return '<form data-form="pay" data-flat="' + flatId + '" data-period="' + period + '" data-tx="' + (ex ? ex.id : '') + '"><h2>Daire ' + esc(f.no) + ' · ' + esc(S.monthLabel(period)) + '</h2><p class="sub">' + (who(f) ? esc(who(f)) : '') + '</p>' +
       (ex ? '<div class="debtbox ok"><span>Bu ay ödenmiş</span><b>' + money(ex.amount) + '</b></div>' : '<div class="debtbox"><span>Ödenmemiş</span><b>' + money(dues) + '</b></div>') +
       '<div class="two"><label class="f">Ödeme tarihi<input type="date" name="date" required value="' + esc(ex ? ex.date : S.isoDate(S.clock.today())) + '"></label><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required value="' + esc(String(ex ? ex.amount : dues).replace('.', ',')) + '"></label></div>' +
       '<div class="actions">' + (ex ? '<button type="button" class="btn danger" data-act="pay-del" data-id="' + ex.id + '">Ödemeyi sil</button>' : '') + '<span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button><button class="btn primary">' + (ex ? 'Güncelle' : 'Ödendi olarak kaydet') + '</button></div></form>';
@@ -424,7 +426,7 @@
   }
   function debtTable() {
     const deb = S.debtors();
-    return deb.length ? table([['Daire'], ['Sakin'], ['Borç dönemi'], ['Tutar', 1]], deb.map((d) => [esc(d.flat.no), esc(d.flat.name || '—'), esc(S.periodsLabel(d.late)), money(d.amount)])) : '<p class="muted">Borcu olan daire yok.</p>';
+    return deb.length ? table([['Daire'], ['Sakin'], ['Borç dönemi'], ['Tutar', 1]], deb.map((d) => [esc(d.flat.no), esc(who(d.flat) || '—'), esc(S.periodsLabel(d.late)), money(d.amount)])) : '<p class="muted">Borcu olan daire yok.</p>';
   }
   function sumBoxes(arr) { return '<div class="sb">' + arr.map((a) => '<div><small>' + a[0] + '</small><b>' + a[1] + '</b></div>').join('') + '</div>'; }
 
@@ -470,9 +472,9 @@
       const lateY = rows.filter((r) => r.cs.includes('B'));
       return {
         file: 'aidat-durum-' + y,
-        csv: [['Daire', 'Sakin'].concat(months.map(S.monthShort), ['Güncel borç'])].concat(rows.map((r) => [r.f.no, r.f.name].concat(r.cs, [numCsv(r.late.length * dues)]))),
+        csv: [['Daire', 'Sakin'].concat(months.map(S.monthShort), ['Güncel borç'])].concat(rows.map((r) => [r.f.no, who(r.f)].concat(r.cs, [numCsv(r.late.length * dues)]))),
         html: paperHead('Aidat Durum Raporu', y) +
-          table([['Daire'], ['Sakin']].concat(months.map((p) => [S.monthShort(p)]), [['Borç', 1]]), rows.map((r) => [esc(r.f.no), esc(r.f.name || '—')].concat(r.cs.map((c) => (c === 'B' ? '<b class="due">B</b>' : c)), [r.late.length ? money(r.late.length * dues) : '—'])), 'tight') +
+          table([['Daire'], ['Sakin']].concat(months.map((p) => [S.monthShort(p)]), [['Borç', 1]]), rows.map((r) => [esc(r.f.no), esc(who(r.f) || '—')].concat(r.cs.map((c) => (c === 'B' ? '<b class="due">B</b>' : c)), [r.late.length ? money(r.late.length * dues) : '—'])), 'tight') +
           '<p class="muted">Ö: ödendi · B: borç (vadesi geçmiş) · –: vadesi gelmedi · ·: takip dışı</p>',
       };
     }
@@ -491,7 +493,7 @@
       return {
         file: 'ekstre-daire-' + f.no,
         csv: [['Dönem', 'Durum', 'Ödeme tarihi', 'Tutar']].concat(rows.map((r) => r.map((c) => String(c).replace(/<[^>]+>/g, '')))),
-        html: paperHead('Daire Hesap Ekstresi', 'Daire ' + f.no + (f.name ? ' · ' + f.name : '')) + sumBoxes([['Toplam ödenen', money(tp)], ['Güncel borç', money(tl)]]) + table([['Dönem'], ['Durum'], ['Ödeme tarihi'], ['Tutar', 1]], rows),
+        html: paperHead('Daire Hesap Ekstresi', 'Daire ' + f.no + (who(f) ? ' · ' + who(f) : '')) + sumBoxes([['Toplam ödenen', money(tp)], ['Güncel borç', money(tl)]]) + table([['Dönem'], ['Durum'], ['Ödeme tarihi'], ['Tutar', 1]], rows),
       };
     }
     if (id === 'toplanti') {
@@ -510,8 +512,8 @@
     const fl = S.flats();
     return {
       file: 'sakin-listesi',
-      csv: [['Daire', 'Sakin', 'Statü', 'Telefon', 'Plaka', 'Acil durum kişisi', 'Acil durum telefonu']].concat(fl.map((f) => [f.no, f.name, f.role, f.phone, f.plate, f.emergencyName, f.emergencyPhone])),
-      html: paperHead('Sakin ve Araç Listesi', S.monthLabel(cur)) + table([['Daire'], ['Sakin'], ['Statü'], ['Telefon'], ['Plaka'], ['Acil durum']], fl.map((f) => [esc(f.no), esc(f.name || '—'), esc(f.role), esc(f.phone), esc(f.plate), esc((f.emergencyName || '') + (f.emergencyPhone ? ' · ' + f.emergencyPhone : ''))]), 'tight'),
+      csv: [['Daire', 'Sakin', 'Statü', 'Telefon', 'Plaka', 'Acil durum kişisi', 'Acil durum telefonu']].concat(fl.map((f) => [f.no, who(f), f.name ? f.role : 'Ev sahibi', whoPhone(f), f.plate, f.emergencyName, f.emergencyPhone])),
+      html: paperHead('Sakin ve Araç Listesi', S.monthLabel(cur)) + table([['Daire'], ['Sakin'], ['Statü'], ['Telefon'], ['Plaka'], ['Acil durum']], fl.map((f) => [esc(f.no), esc(who(f) || '—'), esc(f.name ? f.role : 'Ev sahibi'), esc(whoPhone(f)), esc(f.plate), esc((f.emergencyName || '') + (f.emergencyPhone ? ' · ' + f.emergencyPhone : ''))]), 'tight'),
     };
   }
   function viewRaporlar() {
@@ -525,7 +527,7 @@
     } else if (id === 'yillik' || id === 'aidat' || id === 'toplanti') {
       ctl = '<select aria-label="Yıl" data-change="rep-year">' + opts(yearsList().map((v) => [v, v]), ui.repYear) + '</select>';
     } else if (id === 'ekstre') {
-      ctl = '<select aria-label="Daire" data-change="rep-flat">' + opts(S.flats().map((f) => [f.id, 'Daire ' + f.no + (f.name ? ' · ' + f.name : '')]), ui.repFlat) + '</select>';
+      ctl = '<select aria-label="Daire" data-change="rep-flat">' + opts(S.flats().map((f) => [f.id, 'Daire ' + f.no + (who(f) ? ' · ' + who(f) : '')]), ui.repFlat) + '</select>';
     }
     return head('Raporlar', 'Raporu Excel, PDF veya resim olarak kaydedin', ctl + '<div class="savewrap"><button class="btn primary" data-act="rep-save" aria-haspopup="menu" aria-expanded="' + (ui.repMenu ? 'true' : 'false') + '">Kaydet ▾</button>' + (ui.repMenu ? '<div class="savemenu" role="menu"><button role="menuitem" data-act="rep-csv">Excel (.csv)</button><button role="menuitem" data-act="rep-pdf">PDF</button><button role="menuitem" data-act="rep-img">Resim (.png)</button></div>' : '') + '</div>') +
       '<div class="cols top"><section class="replist no-print">' + REPORTS.map((r) => '<button class="repbtn' + (r[0] === id ? ' on' : '') + '" data-act="rep-pick" data-v="' + r[0] + '"><b>' + r[1] + '</b><small>' + r[2] + '</small></button>').join('') + '</section>' +
