@@ -318,7 +318,33 @@
     });
   }
 
+  /* gelir-gider kayıtlarını toptan değiştir; daire ve sakin bilgilerine dokunma */
+  function importKasa(text) {
+    let o;
+    try { o = JSON.parse(text); } catch (e) { return { ok: false, error: 'Dosya okunamadı.' }; }
+    if (!o || o.app !== 'apartman-yonetimi' || o.kind !== 'kasa' || !Array.isArray(o.tx)) return { ok: false, error: 'Bu dosya bir gelir-gider kayıt dosyası değil.' };
+    const byNo = {};
+    flats().forEach((f) => { byNo[String(f.no)] = f.id; });
+    const missing = Array.from(new Set(o.tx.filter((x) => x.flatNo && !byNo[String(x.flatNo)]).map((x) => x.flatNo)));
+    if (missing.length) return { ok: false, error: 'Bu daire numaraları uygulamada yok: ' + missing.join(', ') + '. Önce Daireler bölümüne ekleyin.' };
+    backupLocal('before_kasa');
+    let removed = 0;
+    db.tx.forEach((x) => { if (!x.del) { x.del = true; x.u = stamp(x.u); removed++; } });
+    o.tx.forEach((x) => {
+      db.tx.push({
+        id: uid(), type: x.type, category: x.category, amount: Number(x.amount) || 0, date: x.date,
+        description: x.description || '', flatId: x.flatNo ? byNo[String(x.flatNo)] : '', period: x.period || '', u: nowMs(),
+      });
+    });
+    if (typeof o.openingBalance === 'number' && o.openingBalance !== Number(db.settings.openingBalance)) {
+      db.settings.openingBalance = o.openingBalance; db.settings.u = stamp(db.settings.u);
+    }
+    commit();
+    return { ok: true, removed, added: o.tx.length };
+  }
+
   APT.store = {
+    importKasa,
     revision, clock, uid, pad, ymOf, isoDate, curYm, addMonths, monthsBetween, monthName, monthShort, monthLabel, MONTHS, MONTHS_SHORT,
     money, parseAmount, DEFAULT_TEMPLATE,
     get, meta, setMeta, markSynced, onChange, serialize, merge, replaceData, backupLocal, normalize,
