@@ -47,6 +47,41 @@
   function head(title, sub, actions) {
     return '<header class="page-head"><div><h1>' + esc(title) + '</h1>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + '</div>' + (actions ? '<div class="head-actions no-print">' + actions + '</div>' : '') + '</header>';
   }
+  function saveReportImage() {
+    const src = document.querySelector('.paper');
+    if (!src || !currentCsv) return toast('Kaydedilecek rapor yok.');
+    const w = Math.ceil(src.getBoundingClientRect().width), h = Math.ceil(src.scrollHeight);
+    const clone = src.cloneNode(true);
+    const inline = (a, b) => {
+      const cs = getComputedStyle(a);
+      let css = '';
+      for (let i = 0; i < cs.length; i++) css += cs[i] + ':' + cs.getPropertyValue(cs[i]) + ';';
+      b.setAttribute('style', css);
+      for (let i = 0; i < a.children.length; i++) inline(a.children[i], b.children[i]);
+    };
+    inline(src, clone);
+    clone.style.margin = '0'; clone.style.width = w + 'px'; clone.style.height = h + 'px'; clone.style.border = '0'; clone.style.borderRadius = '0';
+    const xml = new XMLSerializer().serializeToString(clone);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + xml.replace(/^<([a-z]+)/, '<$1 xmlns="http://www.w3.org/1999/xhtml"') + '</foreignObject></svg>';
+    const img = new Image();
+    img.onload = () => {
+      const k = 2, c = document.createElement('canvas');
+      c.width = w * k; c.height = h * k;
+      const g = c.getContext('2d');
+      g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, c.width, c.height);
+      g.scale(k, k); g.drawImage(img, 0, 0);
+      c.toBlob((blob) => {
+        if (!blob) return toast('Resim oluşturulamadı.');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = currentCsv.file + '.png';
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        toast('Resim kaydedildi.');
+      }, 'image/png');
+    };
+    img.onerror = () => toast('Resim oluşturulamadı.');
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
   function downloadFile(name, content, mime) {
     const blob = new Blob([content], { type: mime });
     const a = document.createElement('a');
@@ -170,6 +205,16 @@
       chips.map((c) => '<button class="pill' + (ui.flatFilter === c[0] ? ' on' : '') + '" data-act="flat-filter" data-v="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
       '<div id="flat-list">' + flatListHtml() + '</div></section>';
   }
+  function moveForm(f) {
+    const today = S.isoDate(S.clock.today());
+    const fld = (label, name, val, extra) => '<label class="f">' + label + '<input name="' + name + '" value="' + esc(val || '') + '" ' + (extra || '') + '></label>';
+    return '<form data-form="flatmove" data-id="' + f.id + '"><h2>Daire ' + esc(f.no) + ' · Sakin değişti</h2>' +
+      '<p class="muted">Şu anki sakin (' + esc(f.name || 'isimsiz') + ') geçmişe kaydedilir. Aidat ödemeleri ve borçlar daireye bağlı olduğu için olduğu gibi kalır.</p>' +
+      '<div class="two"><label class="f">Eski sakinin çıkış tarihi<input type="date" name="to" required value="' + today + '"></label><label class="f">Yeni sakinin giriş tarihi<input type="date" name="moveIn" value="' + today + '"></label></div>' +
+      fld('Yeni sakin adı soyadı', 'name', '', 'required') +
+      '<div class="two"><label class="f">Statü<select name="role"><option>Ev sahibi</option><option>Kiracı</option></select></label>' + fld('Telefon', 'phone', '', 'type="tel" inputmode="tel"') + '</div>' +
+      '<div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="flat-open" data-id="' + f.id + '">Vazgeç</button><button class="btn primary">Değişikliği kaydet</button></div></form>';
+  }
   function flatForm(f) {
     const isNew = !f.id;
     const paid = S.paidSet();
@@ -186,6 +231,8 @@
       '<div class="two">' + fld('Ev sahibi (kiracıysa)', 'ownerName', f.ownerName) + fld('Ev sahibi telefonu', 'ownerPhone', f.ownerPhone, 'type="tel" inputmode="tel"') + '</div>' +
       '<div class="two">' + fld('Acil durum kişisi', 'emergencyName', f.emergencyName) + fld('Acil durum telefonu', 'emergencyPhone', f.emergencyPhone, 'type="tel" inputmode="tel"') + '</div>' +
       '<label class="f">Not<textarea name="note" rows="2">' + esc(f.note || '') + '</textarea></label>' +
+      (isNew ? '' : '<div class="histbox"><div class="histh"><b>Sakin geçmişi</b><button type="button" class="btn ghost" data-act="flat-change" data-id="' + f.id + '">Sakin değişti</button></div>' +
+        ((f.history || []).length ? (f.history || []).slice().reverse().map((h) => '<div class="histrow"><b>' + esc(h.name || 'İsimsiz') + '</b><span>' + esc(h.role || '') + (h.from || h.to ? ' · ' + (h.from ? fmtDate(h.from) : '…') + ' – ' + (h.to ? fmtDate(h.to) : '…') : '') + '</span>' + (h.debt ? '<small>Çıkışta borç: ' + money(h.debt) + '</small>' : '') + '</div>').join('') : '<p class="muted">Önceki sakin kaydı yok.</p>') + '</div>') +
       '<label class="chk"><input type="checkbox" name="noDues"' + (f.noDues ? ' checked' : '') + '>Bu daire aidat takibi dışında</label>' +
       '<div class="actions">' + (isNew ? '' : '<button type="button" class="btn danger" data-act="flat-del" data-id="' + f.id + '">Sil</button>') +
       (isNew ? '' : '<a class="btn ghost" href="#/raporlar" data-act="flat-statement" data-id="' + f.id + '">Hesap ekstresi</a>') +
@@ -360,16 +407,6 @@
   function sumBoxes(arr) { return '<div class="sb">' + arr.map((a) => '<div><small>' + a[0] + '</small><b>' + a[1] + '</b></div>').join('') + '</div>'; }
 
 
-  /* ---------- WhatsApp paylaşım metinleri ---------- */
-  const aptName = () => S.get().settings.apartmentName || 'Apartman';
-  const waTitle = (t, sub) => '*' + aptName() + ' – ' + t + '*' + (sub ? '\n' + sub : '');
-  const waCats = (cats) => (cats.length ? cats.map((c) => '• ' + c.name + ': ' + money(c.amount)).join('\n') : '• Kayıt yok');
-  function waDebts() {
-    const d = S.debtors();
-    if (!d.length) return '• Borcu olan daire yok';
-    const tot = d.reduce((a, x) => a + x.amount, 0);
-    return d.map((x) => '• Daire ' + x.flat.no + ' – ' + S.periodsLabel(x.late) + ': ' + money(x.amount)).join('\n') + '\n*Toplam: ' + money(tot) + '*';
-  }
   function buildReport() {
     const id = ui.report, cur = S.curYm(), cy = String(S.clock.today().getFullYear());
     if (!ui.repMonth) ui.repMonth = cur;
@@ -381,7 +418,6 @@
       const list = S.txs().filter((t) => t.date.startsWith(p)).reverse();
       return {
         file: 'aylik-rapor-' + p,
-        text: waTitle('Aylık Rapor', S.monthLabel(p)) + '\nGelir: ' + money(ms.gelir) + '\nGider: ' + money(ms.gider) + '\nNet: ' + money(ms.net) + '\nKasa bakiyesi: ' + money(S.balance()) + '\n\n*Giderlerin dağılımı*\n' + waCats(cats) + '\n\n*Borcu olan daireler (güncel)*\n' + waDebts(),
         csv: [['Tarih', 'Tür', 'Kategori', 'Daire', 'Ay', 'Açıklama', 'Tutar']].concat(list.map((t) => [fmtDate(t.date), t.type, t.category, t.flatId ? (S.flatById(t.flatId) || {}).no : '', t.period ? S.monthLabel(t.period) : '', t.description, numCsv(t.amount)])),
         html: paperHead('Aylık Yönetim Raporu', S.monthLabel(p)) + sumBoxes([['Gelir', money(ms.gelir)], ['Gider', money(ms.gider)], ['Net', money(ms.net)], ['Kasa bakiyesi', money(S.balance())]]) +
           '<h3>Giderlerin dağılımı</h3>' + catBars(cats) + '<h3>İşlemler</h3>' +
@@ -395,7 +431,6 @@
       const cg = S.categoryTotals(y + '-01-01', y + '-12-31', 'gelir'), cx = S.categoryTotals(y + '-01-01', y + '-12-31', 'gider');
       return {
         file: 'yillik-ozet-' + y,
-        text: waTitle('Yıllık Gelir – Gider Özeti', y) + '\nGelir: ' + money(tg) + '\nGider: ' + money(tx) + '\nNet: ' + money(tg - tx) + '\n\n*Aylar*\n' + ms.filter((m) => m.gelir || m.gider).map((m) => '• ' + S.monthName(m.p) + ': +' + money(m.gelir) + ' / −' + money(m.gider)).join('\n') + '\n\n*Gider kategorileri*\n' + waCats(cx),
         csv: [['Ay', 'Gelir', 'Gider', 'Net']].concat(ms.map((m) => [S.monthLabel(m.p), numCsv(m.gelir), numCsv(m.gider), numCsv(m.net)]), [['Toplam', numCsv(tg), numCsv(tx), numCsv(tg - tx)]]),
         html: paperHead('Yıllık Gelir – Gider Özeti', y) +
           table([['Ay'], ['Gelir', 1], ['Gider', 1], ['Net', 1]], ms.map((m) => [S.monthName(m.p), money(m.gelir), money(m.gider), money(m.net)]).concat([['<b>Toplam</b>', '<b>' + money(tg) + '</b>', '<b>' + money(tx) + '</b>', '<b>' + money(tg - tx) + '</b>']])) +
@@ -413,7 +448,6 @@
       const lateY = rows.filter((r) => r.cs.includes('B'));
       return {
         file: 'aidat-durum-' + y,
-        text: waTitle('Aidat Durumu', y) + '\nAylık aidat: ' + money(dues) + '\n\n*Gecikmiş aidatı olan daireler*\n' + (lateY.length ? lateY.map((r) => '• Daire ' + r.f.no + ' – ' + r.cs.filter((c) => c === 'B').length + ' ay: ' + money(r.cs.filter((c) => c === 'B').length * dues)).join('\n') : '• Gecikmiş aidat yok'),
         csv: [['Daire', 'Sakin'].concat(months.map(S.monthShort), ['Güncel borç'])].concat(rows.map((r) => [r.f.no, r.f.name].concat(r.cs, [numCsv(r.late.length * dues)]))),
         html: paperHead('Aidat Durum Raporu', y) +
           table([['Daire'], ['Sakin']].concat(months.map((p) => [S.monthShort(p)]), [['Borç', 1]]), rows.map((r) => [esc(r.f.no), esc(r.f.name || '—')].concat(r.cs.map((c) => (c === 'B' ? '<b class="due">B</b>' : c)), [r.late.length ? money(r.late.length * dues) : '—'])), 'tight') +
@@ -434,8 +468,6 @@
       });
       return {
         file: 'ekstre-daire-' + f.no,
-        waPhone: f.phone,
-        text: waTitle('Aidat Hesap Ekstresi', 'Daire ' + f.no + (f.name ? ' · ' + f.name : '')) + '\nToplam ödenen: ' + money(tp) + '\nGüncel borç: ' + money(tl) + '\n\n' + rows.map((r) => '• ' + r[0] + ': ' + String(r[1]).replace(/<[^>]+>/g, '') + (r[2] !== '—' ? ' (' + r[2] + ')' : '')).join('\n'),
         csv: [['Dönem', 'Durum', 'Ödeme tarihi', 'Tutar']].concat(rows.map((r) => r.map((c) => String(c).replace(/<[^>]+>/g, '')))),
         html: paperHead('Daire Hesap Ekstresi', 'Daire ' + f.no + (f.name ? ' · ' + f.name : '')) + sumBoxes([['Toplam ödenen', money(tp)], ['Güncel borç', money(tl)]]) + table([['Dönem'], ['Durum'], ['Ödeme tarihi'], ['Tutar', 1]], rows),
       };
@@ -447,7 +479,6 @@
       const cx = S.categoryTotals(y + '-01-01', y + '-12-31', 'gider');
       return {
         file: 'toplanti-raporu-' + y,
-        text: waTitle('Kat Malikleri Toplantı Raporu', y) + '\nAçılış bakiyesi: ' + money(st.openingBalance) + '\n' + y + ' geliri: ' + money(tg) + '\n' + y + ' gideri: ' + money(tx) + '\nGüncel kasa: ' + money(S.balance()) + '\n\n*Harcamaların dağılımı*\n' + (cx.length ? cx.map((c) => '• ' + c.name + ': ' + money(c.amount) + ' (%' + (tx ? Math.round(c.amount / tx * 100) : 0) + ')').join('\n') : '• Kayıt yok') + '\n\n*Borcu olan daireler (güncel)*\n' + waDebts(),
         csv: [['Kategori', 'Tutar', 'Pay %']].concat(cx.map((c) => [c.name, numCsv(c.amount), tx ? numCsv(c.amount / tx * 100) : '0'])),
         html: paperHead('Kat Malikleri Toplantı Raporu', y) + sumBoxes([['Açılış bakiyesi', money(st.openingBalance)], [y + ' geliri', money(tg)], [y + ' gideri', money(tx)], ['Güncel kasa', money(S.balance())]]) +
           '<h3>Harcamaların dağılımı</h3>' + (cx.length ? table([['Kategori'], ['Tutar', 1], ['Pay', 1]], cx.map((c) => [esc(c.name), money(c.amount), '%' + (tx ? Math.round(c.amount / tx * 100) : 0)])) : '<p class="muted">Kayıt yok.</p>') +
@@ -457,7 +488,6 @@
     const fl = S.flats();
     return {
       file: 'sakin-listesi',
-      text: waTitle('Sakin Listesi', S.monthLabel(cur)) + '\n\n' + fl.map((f) => '• Daire ' + f.no + ' – ' + (f.name || '—') + ' (' + f.role + ')' + (f.phone ? ' · ' + f.phone : '') + (f.plate ? ' · ' + f.plate : '')).join('\n'),
       csv: [['Daire', 'Sakin', 'Statü', 'Telefon', 'Plaka', 'Acil durum kişisi', 'Acil durum telefonu']].concat(fl.map((f) => [f.no, f.name, f.role, f.phone, f.plate, f.emergencyName, f.emergencyPhone])),
       html: paperHead('Sakin ve Araç Listesi', S.monthLabel(cur)) + table([['Daire'], ['Sakin'], ['Statü'], ['Telefon'], ['Plaka'], ['Acil durum']], fl.map((f) => [esc(f.no), esc(f.name || '—'), esc(f.role), esc(f.phone), esc(f.plate), esc((f.emergencyName || '') + (f.emergencyPhone ? ' · ' + f.emergencyPhone : ''))]), 'tight'),
     };
@@ -475,7 +505,7 @@
     } else if (id === 'ekstre') {
       ctl = '<select aria-label="Daire" data-change="rep-flat">' + opts(S.flats().map((f) => [f.id, 'Daire ' + f.no + (f.name ? ' · ' + f.name : '')]), ui.repFlat) + '</select>';
     }
-    return head('Raporlar', 'Tek tıkla PDF, Excel, WhatsApp veya yazdırma', ctl + '<button class="btn ghost" data-act="rep-wa">WhatsApp</button><button class="btn ghost" data-act="rep-csv">Excel</button><button class="btn ghost" data-act="rep-print">Yazdır</button><button class="btn primary" data-act="rep-print">PDF olarak kaydet</button>') +
+    return head('Raporlar', 'Raporu Excel, PDF veya resim olarak kaydedin', ctl + '<div class="savewrap"><button class="btn primary" data-act="rep-save" aria-haspopup="menu" aria-expanded="' + (ui.repMenu ? 'true' : 'false') + '">Kaydet ▾</button>' + (ui.repMenu ? '<div class="savemenu" role="menu"><button role="menuitem" data-act="rep-csv">Excel (.csv)</button><button role="menuitem" data-act="rep-pdf">PDF</button><button role="menuitem" data-act="rep-img">Resim (.png)</button></div>' : '') + '</div>') +
       '<div class="cols top"><section class="replist no-print">' + REPORTS.map((r) => '<button class="repbtn' + (r[0] === id ? ' on' : '') + '" data-act="rep-pick" data-v="' + r[0] + '"><b>' + r[1] + '</b><small>' + r[2] + '</small></button>').join('') + '</section>' +
       '<section class="paper grow2">' + rep.html + '</section></div>';
   }
@@ -558,6 +588,18 @@
       render(); toast('Ayarlar kaydedildi');
     },
     reminder(fd) { S.updateSettings({ reminderDay: Math.max(1, Math.min(28, parseInt(fd.get('reminderDay'), 10) || 6)) }); render(); toast('Hatırlatma günü kaydedildi'); },
+    flatmove(fd, form) {
+      const f = S.flatById(form.dataset.id);
+      if (!f) return;
+      const name = String(fd.get('name')).trim();
+      if (!name) return toast('Yeni sakinin adını yazın.');
+      const dues = Number(S.get().settings.monthlyDues) || 0;
+      const debt = f.noDues ? 0 : S.flatLate(f, S.paidSet()).length * dues;
+      const hist = (f.history || []).slice();
+      if (f.name || f.phone) hist.push({ name: f.name || '', role: f.role || '', phone: f.phone || '', plate: f.plate || '', from: f.moveIn || '', to: fd.get('to') || '', debt });
+      S.updateFlat(f.id, { history: hist, name, role: fd.get('role'), phone: String(fd.get('phone')).trim(), email: '', plate: '', moveIn: fd.get('moveIn') || '' });
+      render(); openModal(flatForm(S.flatById(f.id))); toast('Sakin değişikliği kaydedildi.');
+    },
     flat(fd, form) {
       const id = form.dataset.id;
       const no = String(fd.get('no')).trim();
@@ -657,6 +699,7 @@
     install: async () => { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; render(); } },
     ics() { downloadFile('aidat-hatirlatma.ics', icsText(), 'text/calendar'); toast('Takvim dosyası indirildi; açıp takvime ekleyin.'); },
     export() { downloadFile('apartman-devir-' + S.isoDate(S.clock.today()) + '.json', S.exportData(), 'application/json'); toast('Devir dosyası oluşturuldu.'); },
+    'flat-change'(el) { openModal(moveForm(S.flatById(el.dataset.id))); },
     'flat-open'(el) { openModal(flatForm(S.flatById(el.dataset.id))); },
     'flat-new'() { const n = S.flats().length + 1; openModal(flatForm({ no: String(n), role: 'Ev sahibi' })); },
     'flat-filter'(el) { ui.flatFilter = el.dataset.v; render(); },
@@ -690,17 +733,10 @@
     },
     'tpl-reset'() { S.updateSettings({ template: S.DEFAULT_TEMPLATE }); render(); },
     'rep-pick'(el) { ui.report = el.dataset.v; render(); },
-    'rep-print'() { window.print(); },
-    'rep-wa'() {
-      if (!currentCsv || !currentCsv.text) return toast('Bu rapor için paylaşılacak metin yok.');
-      let text = currentCsv.text;
-      if (text.length > 3500) text = text.slice(0, 3500).replace(/\n[^\n]*$/, '') + '\n…(devamı için raporu PDF olarak paylaşın)';
-      const phone = S.normalizePhone(currentCsv.waPhone);
-      const url = (phone ? 'https://wa.me/' + phone : 'https://wa.me/') + '?text=' + encodeURIComponent(text);
-      const w = window.open(url, '_blank', 'noopener');
-      if (!w) location.href = url;
-    },
-    'rep-csv'() { if (currentCsv && currentCsv.csv) downloadFile(currentCsv.file + '.csv', csvText(currentCsv.csv), 'text/csv;charset=utf-8'); else toast('Bu rapor için Excel çıktısı yok.'); },
+    'rep-save'() { ui.repMenu = !ui.repMenu; render(); },
+    'rep-pdf'() { ui.repMenu = false; render(); setTimeout(() => window.print(), 60); },
+    'rep-csv'() { ui.repMenu = false; render(); if (currentCsv && currentCsv.csv) downloadFile(currentCsv.file + '.csv', csvText(currentCsv.csv), 'text/csv;charset=utf-8'); else toast('Bu rapor için Excel çıktısı yok.'); },
+    'rep-img'() { ui.repMenu = false; render(); setTimeout(saveReportImage, 30); },
   };
   const CHANGES = {
     'kasa-month'(el) { ui.kasaMonth = el.value; render(); },
@@ -772,6 +808,7 @@
   /* ---------- olay bağlama ---------- */
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
+    if (ui.repMenu && !e.target.closest('.savewrap')) { ui.repMenu = false; render(); }
     if (!el) return;
     const fn = ACTS[el.dataset.act];
     if (fn) fn(el, e);
