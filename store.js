@@ -78,6 +78,33 @@
   }
 
   let db = load();
+  /* kategori listesi değişti: daha önce "Diğer" altında duran EFT masraflarını bir kez "EFT"ye al */
+  (function migrateEft() {
+    if (db.meta.migEft) return;
+    let n = 0;
+    db.tx.forEach((x) => {
+      if (!x.del && x.type === 'gider' && x.category === 'Diğer' && /^EFT masraf/i.test(x.description || '')) { x.category = 'EFT'; x.u = Math.max(Date.now(), (Number(x.u) || 0) + 1); n++; }
+    });
+    db.meta.migEft = true;
+    if (n) db.meta.dirty = true;
+    try { global.localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* yer yok */ }
+  })();
+  /* ikinci tek seferlik düzeltme: delinatör ve kürek "Demirbaş"; açıklamasında EFT geçen havale ücretleri "EFT" */
+  (function migrate2() {
+    if (db.meta.mig2) return;
+    let n = 0;
+    db.tx.forEach((x) => {
+      if (x.del || x.type !== 'gider') return;
+      const d = x.description || '';
+      let cat = null;
+      if (/\beft\b/i.test(d)) cat = 'EFT';
+      else if (/delinatör|kürek/i.test(d)) cat = 'Demirbaş';
+      if (cat && x.category !== cat) { x.category = cat; x.u = Math.max(Date.now(), (Number(x.u) || 0) + 1); n++; }
+    });
+    db.meta.mig2 = true;
+    if (n) db.meta.dirty = true;
+    try { global.localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* yer yok */ }
+  })();
   const listeners = [];
   const persist = () => { try { global.localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { console.error(e); } };
   const notify = () => listeners.forEach((f) => { try { f(); } catch (e) { console.error(e); } });

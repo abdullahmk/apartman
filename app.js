@@ -23,12 +23,12 @@
   const NAV = [['ozet', 'Genel Bakış'], ['daireler', 'Daireler & Sakinler'], ['kasa', 'Gelir – Gider'], ['aidat', 'Aidat Takibi'], ['mesaj', 'Borçlulara Mesaj'], ['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']];
   const BOTTOM = [['ozet', 'Özet'], ['daireler', 'Daireler'], ['kasa', 'Kasa'], ['aidat', 'Aidat']];
 
-  const GELIR_CATS = ['Aidat', 'Kira / Kullanım bedeli', 'Diğer'];
-  const GIDER_CATS = ['Temizlik', 'Asansör', 'Elektrik', 'Su', 'Doğalgaz / Isıtma', 'Bakım – Onarım', 'Sigorta', 'Yönetim / Kırtasiye', 'Diğer'];
+  const GELIR_CATS = ['Aidat', 'Diğer'];
+  const GIDER_CATS = ['Temizlik', 'Asansör', 'Elektrik', 'Bakım – Onarım', 'EFT', 'Demirbaş', 'Sarf malzeme', 'Diğer'];
 
   const ui = {
     flatFilter: 'all', flatSearch: '',
-    kasaMonth: null, kasaType: 'all', kasaCat: 'all', kasaSearch: '',
+    kasaMode: 'month', kasaMonth: null, kasaYear: null, kasaMonths: [], kasaFrom: '', kasaTo: '', kasaType: 'all', kasaCat: 'all', kasaSearch: '',
     aidatYear: null, report: 'aylik', repMonth: null, repYear: null, repFlat: null,
   };
   let currentCsv = null;
@@ -203,15 +203,47 @@
     return '<form data-form="tx" data-id="' + (t.id || '') + '">' + (modal ? '<h2>' + (isNew ? 'Yeni kayıt' : 'Kaydı düzenle') + '</h2>' : '<div class="card-h"><b>Yeni kayıt</b></div>') +
       '<div class="seg" role="radiogroup" aria-label="Tür"><label><input type="radio" name="type" value="gelir"' + (type === 'gelir' ? ' checked' : '') + '><span>Gelir</span></label><label><input type="radio" name="type" value="gider"' + (type === 'gider' ? ' checked' : '') + '><span>Gider</span></label></div>' +
       '<div class="two"><label class="f">Tarih<input type="date" name="date" required value="' + esc(t.date || S.isoDate(S.clock.today())) + '"></label><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required placeholder="0" value="' + esc(t.amount || t.amount === 0 ? String(t.amount).replace('.', ',') : '') + '"></label></div>' +
-      '<label class="f">Kategori<select name="category">' + cats.map((c) => '<option' + (c === t.category ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' +
+      '<label class="f">Kategori<select name="category">' + cats.map((c) => '<option' + (c === t.category ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + (t.category && !cats.includes(t.category) ? '<option selected data-legacy>' + esc(t.category) + '</option>' : '') + '</select></label>' +
       '<div class="two aidat-only"' + (aidat ? '' : ' hidden') + '><label class="f">Daire<select name="flatId"><option value="">Seçin</option>' + flats.map((f) => '<option value="' + f.id + '"' + (f.id === t.flatId ? ' selected' : '') + '>Daire ' + esc(f.no) + (f.name ? ' · ' + esc(f.name) : '') + '</option>').join('') + '</select></label><label class="f">Aidat dönemi<input type="month" name="period" value="' + esc(t.period || '') + '"></label></div>' +
       '<label class="f">Açıklama<input name="description" value="' + esc(t.description || '') + '"></label>' +
       '<div class="actions">' + (isNew ? '' : '<button type="button" class="btn danger" data-act="tx-del" data-id="' + t.id + '">Sil</button>') + '<span class="spacer"></span>' + (modal ? '<button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button>' : '') + '<button class="btn primary">Kaydet</button></div></form>';
   }
+  function kasaPeriodOk(d) {
+    const m = ui.kasaMode;
+    if (m === 'month') return ui.kasaMonth === 'all' || d.startsWith(ui.kasaMonth);
+    if (m === 'year') return d.startsWith(String(ui.kasaYear));
+    if (m === 'months') return d.startsWith(String(ui.kasaYear)) && (!ui.kasaMonths.length || ui.kasaMonths.includes(d.slice(5, 7)));
+    if (m === 'range') return (!ui.kasaFrom || d >= ui.kasaFrom) && (!ui.kasaTo || d <= ui.kasaTo);
+    return true;
+  }
+  function kasaPeriodLabel() {
+    const m = ui.kasaMode;
+    if (m === 'month') return ui.kasaMonth === 'all' ? 'tum' : ui.kasaMonth;
+    if (m === 'year') return String(ui.kasaYear);
+    if (m === 'months') return ui.kasaYear + (ui.kasaMonths.length ? '-' + ui.kasaMonths.join('-') : '');
+    if (m === 'range') return (ui.kasaFrom || 'baslangic') + '_' + (ui.kasaTo || 'bugun');
+    return 'tum';
+  }
+  function kasaPeriodControls(months) {
+    const yrs = Array.from(new Set(S.txs().map((t) => Number(t.date.slice(0, 4))).concat([S.clock.today().getFullYear()]))).sort((a, b) => b - a);
+    if (!ui.kasaYear) ui.kasaYear = yrs[0];
+    const modeSel = '<select aria-label="Dönem türü" data-change="kasa-mode">' + opts([['month', 'Ay'], ['year', 'Yıl'], ['months', 'Yılın seçili ayları'], ['range', 'Tarih aralığı'], ['all', 'Tüm zamanlar']], ui.kasaMode) + '</select>';
+    const yearSel = '<select aria-label="Yıl" data-change="kasa-year">' + opts(yrs.map((y) => [y, y]), ui.kasaYear) + '</select>';
+    let more = '';
+    if (ui.kasaMode === 'month') more = '<select aria-label="Ay" data-change="kasa-month"><option value="all">Tüm aylar</option>' + opts(months.map((m) => [m, S.monthLabel(m)]), ui.kasaMonth) + '</select>';
+    else if (ui.kasaMode === 'year') more = yearSel;
+    else if (ui.kasaMode === 'months') more = yearSel;
+    else if (ui.kasaMode === 'range') more = '<label class="inl">Başlangıç <input type="date" aria-label="Başlangıç tarihi" data-change="kasa-from" value="' + esc(ui.kasaFrom) + '"></label><label class="inl">Bitiş <input type="date" aria-label="Bitiş tarihi" data-change="kasa-to" value="' + esc(ui.kasaTo) + '"></label>';
+    const chips = ui.kasaMode === 'months'
+      ? '<div class="mchips" role="group" aria-label="Aylar">' + S.MONTHS_SHORT.map((n, i) => { const k = S.pad(i + 1); const on = ui.kasaMonths.includes(k); return '<button type="button" class="mchip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="kasa-mon" data-m="' + k + '">' + n + '</button>'; }).join('') +
+        '<button type="button" class="mchip ghost" data-act="kasa-mon-all">' + (ui.kasaMonths.length ? 'Temizle' : 'Tüm yıl') + '</button></div>'
+      : '';
+    return modeSel + more + chips;
+  }
   function kasaFiltered() {
     const q = ui.kasaSearch.trim().toLowerCase();
     return S.txs().filter((t) => {
-      if (ui.kasaMonth !== 'all' && !t.date.startsWith(ui.kasaMonth)) return false;
+      if (!kasaPeriodOk(t.date)) return false;
       if (ui.kasaType !== 'all' && t.type !== ui.kasaType) return false;
       if (ui.kasaCat !== 'all' && t.category !== ui.kasaCat) return false;
       if (q && ((t.description || '') + ' ' + t.category).toLowerCase().indexOf(q) < 0) return false;
@@ -228,11 +260,11 @@
   function viewKasa() {
     if (ui.kasaMonth == null) ui.kasaMonth = S.curYm();
     const months = Array.from(new Set(S.txs().map((t) => t.date.slice(0, 7)).concat([S.curYm()]))).sort().reverse();
-    const allCats = Array.from(new Set(GELIR_CATS.concat(GIDER_CATS)));
+    const allCats = Array.from(new Set(GELIR_CATS.concat(GIDER_CATS, S.txs().map((t) => t.category).filter(Boolean))));
     return head('Gelir – Gider', '', '<button class="btn ghost" data-act="kasa-csv">Excel\'e aktar</button>') +
       '<div class="cols top"><section class="card formcard">' + txFormHtml({ type: 'gider' }, false) + '</section>' +
       '<section class="card grow2"><div class="toolbar"><input type="search" id="kasa-q" aria-label="Ara" placeholder="Açıklamada ara" value="' + esc(ui.kasaSearch) + '">' +
-      '<select aria-label="Ay" data-change="kasa-month"><option value="all">Tüm aylar</option>' + opts(months.map((m) => [m, S.monthLabel(m)]), ui.kasaMonth) + '</select>' +
+      kasaPeriodControls(months) +
       '<select aria-label="Tür" data-change="kasa-type">' + opts([['all', 'Tümü'], ['gelir', 'Gelir'], ['gider', 'Gider']], ui.kasaType) + '</select>' +
       '<select aria-label="Kategori" data-change="kasa-cat"><option value="all">Tüm kategoriler</option>' + opts(allCats.map((c) => [c, c]), ui.kasaCat) + '</select></div>' +
       '<div id="kasa-list">' + kasaListHtml() + '</div></section></div>';
@@ -253,7 +285,6 @@
     const kp = [['Bu ay tahsilat oranı', '%' + rate, ms.paid + ' / ' + ms.expected + ' daire ödedi', 'ok'], ['Gecikmiş toplam borç', money(debt), deb.length + ' daire', deb.length ? 'warn' : 'ok'], [y + ' yılı tahsil edilen aidat', money(yearTotal), 'Aylık aidat ' + money(dues), 'muted']];
     const rows = flats.map((f) => {
       const start = S.flatStart(f);
-      let total = 0;
       const cells = months.map((p) => {
         if (f.noDues || p < start) return '<td class="na">·</td>';
         const isPaid = paid.has(f.id + '|' + p);
@@ -263,13 +294,12 @@
         if (S.isOverdue(p)) return '<td><button class="cell due" data-act="pay-open" data-flat="' + f.id + '" data-period="' + p + '" aria-label="Daire ' + esc(f.no) + ' ' + S.monthLabel(p) + ' borç">Borç</button></td>';
         return '<td><button class="cell fut" data-act="pay-open" data-flat="' + f.id + '" data-period="' + p + '" aria-label="Daire ' + esc(f.no) + ' ' + S.monthLabel(p) + ' henüz vadesi gelmedi">–</button></td>';
       }).join('');
-      S.txs().forEach((t) => { if (t.type === 'gelir' && t.category === 'Aidat' && t.flatId === f.id && t.period && t.period.startsWith(String(y))) total += Number(t.amount); });
-      return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + esc(f.name || '—') + '</th>' + cells + '<td class="tot">' + money(total) + '</td></tr>';
+      return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + esc(f.name || '—') + '</th>' + cells + '</tr>';
     }).join('');
     return head('Aidat Takibi · ' + y, 'Aylık aidat: ' + money(dues) + ' · hücreye dokunarak ödeme girin', '<select aria-label="Yıl" data-change="aidat-year">' + opts(yearsList().map((v) => [v, v]), y) + '</select>') +
       '<section class="kpis three">' + kp.map((k) => '<div class="kpi"><div class="k-l">' + k[0] + '</div><div class="k-v">' + k[1] + '</div><div class="k-s ' + k[3] + '">' + esc(k[2]) + '</div></div>').join('') + '</section>' +
-      '<section class="card"><div class="scroll"><table class="matrix"><thead><tr><th scope="col">Daire · Sakin</th>' + months.map((p) => '<th scope="col" class="' + (p === S.curYm() ? 'curm' : '') + '">' + S.monthShort(p) + '</th>').join('') + '<th scope="col">Ödenen</th></tr></thead><tbody>' +
-      (rows || '<tr><td colspan="14" class="empty">Önce Daireler bölümünden daire ekleyin.</td></tr>') + '</tbody></table></div>' +
+      '<section class="card"><div class="scroll"><table class="matrix"><thead><tr><th scope="col">Daire · Sakin</th>' + months.map((p) => '<th scope="col" class="' + (p === S.curYm() ? 'curm' : '') + '">' + S.monthShort(p) + '</th>').join('') + '</tr></thead><tbody>' +
+      (rows || '<tr><td colspan="13" class="empty">Önce Daireler bölümünden daire ekleyin.</td></tr>') + '</tbody></table></div>' +
       '<div class="legend2"><span><b class="ok">Öd.</b> ödendi</span><span><b class="due">Borç</b> vadesi geçmiş</span><span><b>–</b> vadesi gelmedi</span><span><b>·</b> takip dışı</span></div></section>';
   }
   function payForm(flatId, period) {
@@ -620,8 +650,14 @@
     'tx-del'(el) { if (window.confirm('Bu kayıt silinsin mi?')) { S.removeTx(el.dataset.id); closeModal(); render(); toast('Kayıt silindi'); } },
     'kasa-csv'() {
       const rows = kasaFiltered().map((t) => [fmtDate(t.date), t.type === 'gelir' ? 'Gelir' : 'Gider', t.category, t.flatId ? (S.flatById(t.flatId) || {}).no || '' : '', t.description, numCsv(t.amount)]);
-      downloadFile('gelir-gider-' + (ui.kasaMonth === 'all' ? 'tum' : ui.kasaMonth) + '.csv', csvText([['Tarih', 'Tür', 'Kategori', 'Daire', 'Açıklama', 'Tutar']].concat(rows)), 'text/csv;charset=utf-8');
+      downloadFile('gelir-gider-' + kasaPeriodLabel() + '.csv', csvText([['Tarih', 'Tür', 'Kategori', 'Daire', 'Açıklama', 'Tutar']].concat(rows)), 'text/csv;charset=utf-8');
     },
+    'kasa-mon'(el) {
+      const k = el.dataset.m, i = ui.kasaMonths.indexOf(k);
+      if (i >= 0) ui.kasaMonths.splice(i, 1); else ui.kasaMonths.push(k);
+      ui.kasaMonths.sort(); render();
+    },
+    'kasa-mon-all'() { ui.kasaMonths = []; render(); },
     'pay-open'(el) { openModal(payForm(el.dataset.flat, el.dataset.period)); },
     'pay-del'(el) { if (window.confirm('Bu ödeme kaydı silinsin mi?')) { S.removeTx(el.dataset.id); closeModal(); render(); toast('Ödeme silindi'); } },
     wa(el, e) {
@@ -639,6 +675,10 @@
   };
   const CHANGES = {
     'kasa-month'(el) { ui.kasaMonth = el.value; render(); },
+    'kasa-mode'(el) { ui.kasaMode = el.value; render(); },
+    'kasa-year'(el) { ui.kasaYear = Number(el.value); render(); },
+    'kasa-from'(el) { ui.kasaFrom = el.value; render(); },
+    'kasa-to'(el) { ui.kasaTo = el.value; render(); },
     'kasa-type'(el) { ui.kasaType = el.value; render(); },
     'kasa-cat'(el) { ui.kasaCat = el.value; render(); },
     'aidat-year'(el) { ui.aidatYear = Number(el.value); render(); },
@@ -664,7 +704,8 @@
     const type = (form.querySelector('input[name=type]:checked') || {}).value || 'gider';
     const sel = form.querySelector('select[name=category]');
     const cats = type === 'gelir' ? GELIR_CATS : GIDER_CATS;
-    if (!cats.includes(sel.value)) {
+    const legacy = sel.querySelector('option[data-legacy]');
+    if (!cats.includes(sel.value) && !(legacy && legacy.value === sel.value)) {
       const keep = sel.value;
       sel.innerHTML = cats.map((c) => '<option>' + esc(c) + '</option>').join('');
       if (cats.includes(keep)) sel.value = keep;
