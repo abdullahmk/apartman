@@ -202,7 +202,7 @@
     const flats = S.flats();
     return '<form data-form="tx" data-id="' + (t.id || '') + '">' + (modal ? '<h2>' + (isNew ? 'Yeni kayıt' : 'Kaydı düzenle') + '</h2>' : '<div class="card-h"><b>Yeni kayıt</b></div>') +
       '<div class="seg" role="radiogroup" aria-label="Tür"><label><input type="radio" name="type" value="gelir"' + (type === 'gelir' ? ' checked' : '') + '><span>Gelir</span></label><label><input type="radio" name="type" value="gider"' + (type === 'gider' ? ' checked' : '') + '><span>Gider</span></label></div>' +
-      '<div class="two"><label class="f">Tarih<input type="date" name="date" required value="' + esc(t.date || S.isoDate(S.clock.today())) + '"></label><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required placeholder="0" value="' + esc(t.amount ? String(t.amount).replace('.', ',') : '') + '"></label></div>' +
+      '<div class="two"><label class="f">Tarih<input type="date" name="date" required value="' + esc(t.date || S.isoDate(S.clock.today())) + '"></label><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required placeholder="0" value="' + esc(t.amount || t.amount === 0 ? String(t.amount).replace('.', ',') : '') + '"></label></div>' +
       '<label class="f">Kategori<select name="category">' + cats.map((c) => '<option' + (c === t.category ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' +
       '<div class="two aidat-only"' + (aidat ? '' : ' hidden') + '><label class="f">Daire<select name="flatId"><option value="">Seçin</option>' + flats.map((f) => '<option value="' + f.id + '"' + (f.id === t.flatId ? ' selected' : '') + '>Daire ' + esc(f.no) + (f.name ? ' · ' + esc(f.name) : '') + '</option>').join('') + '</select></label><label class="f">Aidat dönemi<input type="month" name="period" value="' + esc(t.period || '') + '"></label></div>' +
       '<label class="f">Açıklama<input name="description" value="' + esc(t.description || '') + '"></label>' +
@@ -519,8 +519,8 @@
     },
     tx(fd, form) {
       const amount = S.parseAmount(fd.get('amount'));
-      if (!(amount > 0)) return toast('Tutarı yazın.');
       const type = fd.get('type'), category = fd.get('category');
+      if (!(amount > 0) && !(amount === 0 && type === 'gelir' && category === 'Aidat')) return toast('Tutarı yazın.');
       const data = { type, category, amount, date: fd.get('date'), description: String(fd.get('description')).trim(), flatId: '', period: '' };
       if (type === 'gelir' && category === 'Aidat') {
         data.flatId = fd.get('flatId'); data.period = fd.get('period') || String(fd.get('date')).slice(0, 7);
@@ -536,7 +536,7 @@
     },
     pay(fd, form) {
       const amount = S.parseAmount(fd.get('amount'));
-      if (!(amount > 0)) return toast('Tutarı yazın.');
+      if (!(amount >= 0)) return toast('Tutarı yazın (ödeme yoksa 0).');
       const f = S.flatById(form.dataset.flat), period = form.dataset.period, txId = form.dataset.tx;
       const data = { type: 'gelir', category: 'Aidat', flatId: f.id, period, amount, date: fd.get('date'), description: 'Aidat · Daire ' + f.no + ' · ' + S.monthLabel(period) };
       if (txId) S.updateTx(txId, data); else S.addTx(data);
