@@ -115,22 +115,24 @@
       if (!info().email) setInfo({ email: await fetchEmail() });
       const store = S();
       const file = await findFile();
-      const local = store.serialize();
+      const rev0 = store.revision();
       if (!file) {
-        await create(local);
-        store.markSynced();
+        await create(store.serialize());
+        store.markSynced(store.revision() !== rev0);
         return { status: 'created' };
       }
       if (store.meta().forceOverwrite) {
-        await update(file.id, local);
-        store.markSynced();
+        await update(file.id, store.serialize());
+        store.markSynced(store.revision() !== rev0);
         return { status: 'overwritten' };
       }
       const remote = await download(file.id);
-      const merged = store.merge(local, remote);
+      // indirme sırasında yapılan değişiklikler kaybolmasın: birleştirmeyi şu anki verilerle yap
+      const merged = store.merge(store.serialize(), remote);
+      const rev1 = store.revision();
       store.replaceData(merged);
       await update(file.id, merged);
-      store.markSynced();
+      store.markSynced(store.revision() !== rev1);
       return { status: 'merged' };
     } finally {
       busy = false;

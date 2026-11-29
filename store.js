@@ -10,6 +10,8 @@
   const pad = (n) => String(n).padStart(2, '0');
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const nowMs = () => Date.now();
+  /* bilgisayar saati geride olsa bile düzenleme, kaydın önceki sürümünden hep yeni sayılır */
+  const stamp = (old) => Math.max(nowMs(), (Number(old) || 0) + 1);
   const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
   const MONTHS_SHORT = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
@@ -79,11 +81,13 @@
   const listeners = [];
   const persist = () => { try { global.localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { console.error(e); } };
   const notify = () => listeners.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
-  function commit() { db.meta.dirty = true; persist(); notify(); }
+  let rev = 0;
+  function commit() { rev++; db.meta.dirty = true; persist(); notify(); }
+  const revision = () => rev;
   const onChange = (f) => listeners.push(f);
   const get = () => db;
   const meta = () => db.meta;
-  function markSynced() { db.meta.dirty = false; db.meta.lastSync = nowMs(); db.meta.forceOverwrite = false; persist(); }
+  function markSynced(keepDirty) { if (!keepDirty) db.meta.dirty = false; db.meta.lastSync = nowMs(); db.meta.forceOverwrite = false; persist(); }
   function setMeta(p) { Object.assign(db.meta, p); persist(); }
 
   function serialize() {
@@ -119,7 +123,7 @@
   }
 
   /* --- ayarlar --- */
-  function updateSettings(p) { Object.assign(db.settings, p, { u: nowMs() }); commit(); }
+  function updateSettings(p) { Object.assign(db.settings, p, { u: stamp(db.settings.u) }); commit(); }
   function setup(o) {
     const start = o.trackingStart || curYm().slice(0, 4) + '-01';
     db.flats = db.flats.filter((f) => f.del);
@@ -144,7 +148,7 @@
   function updateFlat(id, p) {
     const f = db.flats.find((x) => x.id === id);
     if (!f) return null;
-    Object.assign(f, p, { u: nowMs() });
+    Object.assign(f, p, { u: stamp(f.u) });
     commit();
     return f;
   }
@@ -162,7 +166,7 @@
   function updateTx(id, p) {
     const t = db.tx.find((x) => x.id === id);
     if (!t) return null;
-    Object.assign(t, p, { u: nowMs() });
+    Object.assign(t, p, { u: stamp(t.u) });
     commit();
     return t;
   }
@@ -278,8 +282,17 @@
     return { ok: true };
   }
 
+  /* başka sekmede/pencerede yapılan değişikliği al (eski kopya üzerine yazmasın) */
+  if (global.addEventListener) {
+    global.addEventListener('storage', (e) => {
+      if (e.key !== KEY) return;
+      db = load();
+      notify();
+    });
+  }
+
   APT.store = {
-    clock, uid, pad, ymOf, isoDate, curYm, addMonths, monthsBetween, monthName, monthShort, monthLabel, MONTHS, MONTHS_SHORT,
+    revision, clock, uid, pad, ymOf, isoDate, curYm, addMonths, monthsBetween, monthName, monthShort, monthLabel, MONTHS, MONTHS_SHORT,
     money, parseAmount, DEFAULT_TEMPLATE,
     get, meta, setMeta, markSynced, onChange, serialize, merge, replaceData, backupLocal, normalize,
     updateSettings, setup, addFlat, updateFlat, removeFlat, flats, flatById,
