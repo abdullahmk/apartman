@@ -340,7 +340,7 @@
         if (S.isOverdue(p)) return '<td><button class="cell due" data-act="pay-open" data-flat="' + f.id + '" data-period="' + p + '" aria-label="Daire ' + esc(f.no) + ' ' + S.monthLabel(p) + ' borç">Borç</button></td>';
         return '<td><button class="cell fut" data-act="pay-open" data-flat="' + f.id + '" data-period="' + p + '" aria-label="Daire ' + esc(f.no) + ' ' + S.monthLabel(p) + ' henüz vadesi gelmedi">–</button></td>';
       }).join('');
-      return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + esc(f.name || '—') + '</th>' + cells + '</tr>';
+      return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + (f.name ? esc(f.name) : f.ownerName ? esc(f.ownerName) : '—') + '</th>' + cells + '</tr>';
     }).join('');
     return head('Aidat Takibi · ' + y, 'Aylık aidat: ' + money(dues) + ' · hücreye dokunarak ödeme girin', '<select aria-label="Yıl" data-change="aidat-year">' + opts(yearsList().map((v) => [v, v]), y) + '</select>') +
       '<section class="kpis three">' + kp.map((k) => '<div class="kpi"><div class="k-l">' + k[0] + '</div><div class="k-v">' + k[1] + '</div><div class="k-s ' + k[3] + '">' + esc(k[2]) + '</div></div>').join('') + '</section>' +
@@ -352,7 +352,7 @@
     const f = S.flatById(flatId);
     const ex = S.txs().find((t) => t.type === 'gelir' && t.category === 'Aidat' && t.flatId === flatId && t.period === period);
     const dues = Number(S.get().settings.monthlyDues) || 0;
-    return '<form data-form="pay" data-flat="' + flatId + '" data-period="' + period + '" data-tx="' + (ex ? ex.id : '') + '"><h2>Daire ' + esc(f.no) + ' · ' + esc(S.monthLabel(period)) + '</h2><p class="sub">' + esc(f.name || '') + '</p>' +
+    return '<form data-form="pay" data-flat="' + flatId + '" data-period="' + period + '" data-tx="' + (ex ? ex.id : '') + '"><h2>Daire ' + esc(f.no) + ' · ' + esc(S.monthLabel(period)) + '</h2><p class="sub">' + (f.name ? esc(f.name) : f.ownerName ? esc(f.ownerName) : '') + '</p>' +
       (ex ? '<div class="debtbox ok"><span>Bu ay ödenmiş</span><b>' + money(ex.amount) + '</b></div>' : '<div class="debtbox"><span>Ödenmemiş</span><b>' + money(dues) + '</b></div>') +
       '<div class="two"><label class="f">Ödeme tarihi<input type="date" name="date" required value="' + esc(ex ? ex.date : S.isoDate(S.clock.today())) + '"></label><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required value="' + esc(String(ex ? ex.amount : dues).replace('.', ',')) + '"></label></div>' +
       '<div class="actions">' + (ex ? '<button type="button" class="btn danger" data-act="pay-del" data-id="' + ex.id + '">Ödemeyi sil</button>' : '') + '<span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button><button class="btn primary">' + (ex ? 'Güncelle' : 'Ödendi olarak kaydet') + '</button></div></form>';
