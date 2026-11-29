@@ -28,7 +28,7 @@
 
   const ui = {
     flatFilter: 'all', flatSearch: '',
-    kasaMode: 'month', kasaMonth: null, kasaYear: null, kasaMonths: [], kasaFrom: '', kasaTo: '', kasaType: 'all', kasaCat: 'all', kasaSearch: '',
+    kasaMode: 'month', kasaMonth: null, kasaYear: null, kasaMonths: [], kasaFrom: '', kasaTo: '', kasaType: 'all', kasaCat: 'all', kasaFlat: 'all', kasaSearch: '',
     aidatYear: null, report: 'aylik', repMonth: null, repYear: null, repFlat: null,
   };
   let currentCsv = null;
@@ -286,13 +286,15 @@
       : '';
     return modeSel + more + chips;
   }
+  const flatText = (f) => (f ? f.no + ' ' + (f.name || '') + ' ' + (f.ownerName || '') : '');
   function kasaFiltered() {
     const q = ui.kasaSearch.trim().toLowerCase();
     return S.txs().filter((t) => {
       if (!kasaPeriodOk(t.date)) return false;
       if (ui.kasaType !== 'all' && t.type !== ui.kasaType) return false;
       if (ui.kasaCat !== 'all' && t.category !== ui.kasaCat) return false;
-      if (q && ((t.description || '') + ' ' + t.category).toLowerCase().indexOf(q) < 0) return false;
+      if (ui.kasaFlat !== 'all' && t.flatId !== ui.kasaFlat) return false;
+      if (q && ((t.description || '') + ' ' + t.category + ' ' + flatText(t.flatId ? S.flatById(t.flatId) : null)).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
   }
@@ -309,14 +311,21 @@
     const allCats = Array.from(new Set(GELIR_CATS.concat(GIDER_CATS, S.txs().map((t) => t.category).filter(Boolean))));
     return head('Gelir – Gider', '', '<button class="btn ghost" data-act="kasa-csv">Excel\'e aktar</button>') +
       '<div class="cols top"><section class="card formcard">' + txFormHtml({ type: 'gider' }, false) + '</section>' +
-      '<section class="card grow2"><div class="toolbar"><input type="search" id="kasa-q" aria-label="Ara" placeholder="Açıklamada ara" value="' + esc(ui.kasaSearch) + '">' +
+      '<section class="card grow2"><div class="toolbar"><input type="search" id="kasa-q" aria-label="Ara" placeholder="Açıklama, daire veya isim ara" value="' + esc(ui.kasaSearch) + '">' +
       kasaPeriodControls(months) +
       '<select aria-label="Tür" data-change="kasa-type">' + opts([['all', 'Tümü'], ['gelir', 'Gelir'], ['gider', 'Gider']], ui.kasaType) + '</select>' +
-      '<select aria-label="Kategori" data-change="kasa-cat"><option value="all">Tüm kategoriler</option>' + opts(allCats.map((c) => [c, c]), ui.kasaCat) + '</select></div>' +
+      '<select aria-label="Kategori" data-change="kasa-cat"><option value="all">Tüm kategoriler</option>' + opts(allCats.map((c) => [c, c]), ui.kasaCat) + '</select>' +
+        '<select aria-label="Daire" data-change="kasa-flat"><option value="all">Tüm daireler</option>' + opts(S.flats().map((f) => [f.id, 'Daire ' + f.no + (f.name || f.ownerName ? ' · ' + (f.name || f.ownerName) : '')]), ui.kasaFlat) + '</select></div>' +
       '<div id="kasa-list">' + kasaListHtml() + '</div></section></div>';
   }
 
   /* ---------- Aidat Takibi ---------- */
+  let aidatRows = null;
+  const aidatMatch = (f) => {
+    const q = (ui.aidatSearch || '').trim().toLowerCase();
+    if (!q) return true;
+    return (flatText(f) + ' ' + (f.name ? (f.phone || '') : (f.ownerPhone || ''))).toLowerCase().indexOf(q) >= 0;
+  };
   function viewAidat() {
     const cy = S.clock.today().getFullYear();
     if (!ui.aidatYear) ui.aidatYear = cy;
@@ -329,7 +338,7 @@
     S.txs().forEach((t) => { if (t.type === 'gelir' && t.category === 'Aidat' && t.period && t.period.startsWith(String(y))) yearTotal += Number(t.amount); });
     const rate = ms.expected ? Math.round(ms.paid / ms.expected * 100) : 0;
     const kp = [['Bu ay tahsilat oranı', '%' + rate, ms.paid + ' / ' + ms.expected + ' daire ödedi', 'ok'], ['Gecikmiş toplam borç', money(debt), deb.length + ' daire', deb.length ? 'warn' : 'ok'], [y + ' yılı tahsil edilen aidat', money(yearTotal), 'Aylık aidat ' + money(dues), 'muted']];
-    const rows = flats.map((f) => {
+    const buildRows = () => !flats.length ? '<tr><td colspan="13" class="empty">Önce Daireler bölümünden daire ekleyin.</td></tr>' : flats.filter(aidatMatch).map((f) => {
       const start = S.flatStart(f);
       const cells = months.map((p) => {
         if (f.noDues || p < start) return '<td class="na">·</td>';
@@ -341,10 +350,12 @@
         return '<td><button class="cell fut" data-act="pay-open" data-flat="' + f.id + '" data-period="' + p + '" aria-label="Daire ' + esc(f.no) + ' ' + S.monthLabel(p) + ' henüz vadesi gelmedi">–</button></td>';
       }).join('');
       return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + (f.name ? esc(f.name) : f.ownerName ? esc(f.ownerName) : '—') + '</th>' + cells + '</tr>';
-    }).join('');
+    }).join('') || '<tr><td colspan="13" class="empty">Eşleşen daire yok.</td></tr>';
+    const rows = buildRows();
+    aidatRows = buildRows;
     return head('Aidat Takibi · ' + y, 'Aylık aidat: ' + money(dues) + ' · hücreye dokunarak ödeme girin', '<select aria-label="Yıl" data-change="aidat-year">' + opts(yearsList().map((v) => [v, v]), y) + '</select>') +
       '<section class="kpis three">' + kp.map((k) => '<div class="kpi"><div class="k-l">' + k[0] + '</div><div class="k-v">' + k[1] + '</div><div class="k-s ' + k[3] + '">' + esc(k[2]) + '</div></div>').join('') + '</section>' +
-      '<section class="card"><div class="scroll"><table class="matrix"><thead><tr><th scope="col">Daire · Sakin</th>' + months.map((p) => '<th scope="col" class="' + (p === S.curYm() ? 'curm' : '') + '">' + S.monthShort(p) + '</th>').join('') + '</tr></thead><tbody>' +
+      '<section class="card"><div class="toolbar"><input type="search" id="aidat-q" aria-label="Ara" placeholder="Daire no veya isim ara" value="' + esc(ui.aidatSearch || '') + '"></div><div class="scroll"><table class="matrix"><thead><tr><th scope="col">Daire · Sakin</th>' + months.map((p) => '<th scope="col" class="' + (p === S.curYm() ? 'curm' : '') + '">' + S.monthShort(p) + '</th>').join('') + '</tr></thead><tbody id="aidat-body">' +
       (rows || '<tr><td colspan="13" class="empty">Önce Daireler bölümünden daire ekleyin.</td></tr>') + '</tbody></table></div>' +
       '<div class="legend2"><span><b class="ok">Öd.</b> ödendi</span><span><b class="due">Borç</b> vadesi geçmiş</span><span><b>–</b> vadesi gelmedi</span><span><b>·</b> takip dışı</span></div></section>';
   }
@@ -364,8 +375,14 @@
     const d = deb[0] || { flat: { no: '7', name: 'Mehmet Aksoy' }, late: [S.addMonths(S.curYm(), -1), S.curYm()] };
     return '<div class="prevlabel">Önizleme · Daire ' + esc(d.flat.no) + '</div><div class="bubble">' + esc(S.fillTemplate(st.template, d.flat, d.late)) + '</div>';
   }
-  function viewMesaj() {
-    const st = S.get().settings, deb = S.debtors();
+  const mesajMatch = (d) => {
+    const q = (ui.mesajSearch || '').trim().toLowerCase();
+    if (!q) return true;
+    const ct = S.contactOf(d.flat);
+    return (flatText(d.flat) + ' ' + ct.name + ' ' + ct.phone).toLowerCase().indexOf(q) >= 0;
+  };
+  function mesajListHtml() {
+    const st = S.get().settings, all = S.debtors(), deb = all.filter(mesajMatch);
     const list = deb.map((d) => {
       const key = S.sentKey(d.late), sent = S.sentFor(d.flat.id, key);
       const ct = S.contactOf(d.flat);
@@ -373,8 +390,12 @@
       const btn = url ? '<a class="btn primary" data-act="wa" data-id="' + d.flat.id + '" href="' + esc(url) + '" target="_blank" rel="noopener">WhatsApp\'ta aç</a>' : '<button class="btn ghost" disabled>Telefon yok</button>';
       return '<div class="lrow static big"><span class="no warn">' + esc(d.flat.no) + '</span><span class="who"><b>' + esc(ct.name || 'Sakin bilgisi yok') + '</b><small>' + (ct.owner ? 'Daire boş · Ev sahibi · ' : '') + esc(ct.phone || 'telefon yok') + ' · ' + d.late.length + ' ay · ' + esc(S.periodsLabel(d.late)) + '</small>' + (sent ? '<small class="sentmark">Mesaj hazırlandı: ' + fmtDate(sent.date) + '</small>' : '') + '</span><span class="amt warn">' + money(d.amount) + '</span>' + btn + '</div>';
     }).join('');
+    return list || (all.length ? '<p class="empty">Eşleşen daire yok.</p>' : '<p class="empty">Şu an borcu olan daire yok.</p>');
+  }
+  function viewMesaj() {
+    const st = S.get().settings, deb = S.debtors();
     return head('Borçlulara Mesaj', 'Mesaj hazırlanır, WhatsApp\'ta açılır, gönder tuşuna siz basarsınız') +
-      '<div class="cols top"><section class="card grow2"><div class="card-h"><b>Borcu olan daireler · ' + deb.length + '</b></div>' + (list || '<p class="empty">Şu an borcu olan daire yok.</p>') + '</section>' +
+      '<div class="cols top"><section class="card grow2"><div class="card-h"><b>Borcu olan daireler · ' + deb.length + '</b></div>' + (deb.length ? '<div class="toolbar"><input type="search" id="mesaj-q" aria-label="Ara" placeholder="Daire no veya isim ara" value="' + esc(ui.mesajSearch || '') + '"></div>' : '') + '<div id="mesaj-list">' + mesajListHtml() + '</div></section>' +
       '<section class="card grow1"><div class="card-h"><b>Mesaj şablonu</b></div><label class="f">Metin<textarea id="tpl" rows="6" data-input="tpl">' + esc(st.template) + '</textarea></label>' +
       '<p class="hint">Kullanılabilir alanlar: {sakin} {daire} {dönem} {tutar} {apartman}</p><div id="tpl-prev">' + mesajPreview() + '</div>' +
       '<div class="actions"><button class="btn ghost" data-act="tpl-reset">Varsayılana dön</button></div></section></div>';
@@ -747,6 +768,7 @@
     'kasa-to'(el) { ui.kasaTo = el.value; render(); },
     'kasa-type'(el) { ui.kasaType = el.value; render(); },
     'kasa-cat'(el) { ui.kasaCat = el.value; render(); },
+    'kasa-flat'(el) { ui.kasaFlat = el.value; render(); },
     'aidat-year'(el) { ui.aidatYear = Number(el.value); render(); },
     'rep-month'(el) { ui.repMonth = el.value; render(); },
     'rep-year'(el) { ui.repYear = el.value; render(); },
@@ -832,6 +854,8 @@
   document.addEventListener('input', (e) => {
     const t = e.target;
     if (t.id === 'flat-q') { ui.flatSearch = t.value; $('#flat-list').innerHTML = flatListHtml(); }
+    else if (t.id === 'aidat-q') { ui.aidatSearch = t.value; if (aidatRows) $('#aidat-body').innerHTML = aidatRows(); }
+    else if (t.id === 'mesaj-q') { ui.mesajSearch = t.value; $('#mesaj-list').innerHTML = mesajListHtml(); }
     else if (t.id === 'kasa-q') { ui.kasaSearch = t.value; $('#kasa-list').innerHTML = kasaListHtml(); }
     else if (t.id === 'tpl') { $('#tpl-prev').innerHTML = mesajPreviewWith(t.value); }
   });
