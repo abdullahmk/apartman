@@ -359,6 +359,17 @@
   }
   function sumBoxes(arr) { return '<div class="sb">' + arr.map((a) => '<div><small>' + a[0] + '</small><b>' + a[1] + '</b></div>').join('') + '</div>'; }
 
+
+  /* ---------- WhatsApp paylaşım metinleri ---------- */
+  const aptName = () => S.get().settings.apartmentName || 'Apartman';
+  const waTitle = (t, sub) => '*' + aptName() + ' – ' + t + '*' + (sub ? '\n' + sub : '');
+  const waCats = (cats) => (cats.length ? cats.map((c) => '• ' + c.name + ': ' + money(c.amount)).join('\n') : '• Kayıt yok');
+  function waDebts() {
+    const d = S.debtors();
+    if (!d.length) return '• Borcu olan daire yok';
+    const tot = d.reduce((a, x) => a + x.amount, 0);
+    return d.map((x) => '• Daire ' + x.flat.no + ' – ' + S.periodsLabel(x.late) + ': ' + money(x.amount)).join('\n') + '\n*Toplam: ' + money(tot) + '*';
+  }
   function buildReport() {
     const id = ui.report, cur = S.curYm(), cy = String(S.clock.today().getFullYear());
     if (!ui.repMonth) ui.repMonth = cur;
@@ -370,7 +381,8 @@
       const list = S.txs().filter((t) => t.date.startsWith(p)).reverse();
       return {
         file: 'aylik-rapor-' + p,
-        csv: [['Tarih', 'Tür', 'Kategori', 'Daire', 'Ay', 'Açıklama', 'Tutar']].concat(list.map((t) => [fmtDate(t.date), t.type, t.category, t.flatId ? (S.flatById(t.flatId) || {}).no : '', t.description, numCsv(t.amount)])),
+        text: waTitle('Aylık Rapor', S.monthLabel(p)) + '\nGelir: ' + money(ms.gelir) + '\nGider: ' + money(ms.gider) + '\nNet: ' + money(ms.net) + '\nKasa bakiyesi: ' + money(S.balance()) + '\n\n*Giderlerin dağılımı*\n' + waCats(cats) + '\n\n*Borcu olan daireler (güncel)*\n' + waDebts(),
+        csv: [['Tarih', 'Tür', 'Kategori', 'Daire', 'Ay', 'Açıklama', 'Tutar']].concat(list.map((t) => [fmtDate(t.date), t.type, t.category, t.flatId ? (S.flatById(t.flatId) || {}).no : '', t.period ? S.monthLabel(t.period) : '', t.description, numCsv(t.amount)])),
         html: paperHead('Aylık Yönetim Raporu', S.monthLabel(p)) + sumBoxes([['Gelir', money(ms.gelir)], ['Gider', money(ms.gider)], ['Net', money(ms.net)], ['Kasa bakiyesi', money(S.balance())]]) +
           '<h3>Giderlerin dağılımı</h3>' + catBars(cats) + '<h3>İşlemler</h3>' +
           (list.length ? table([['Tarih'], ['Açıklama'], ['Kategori'], ['Tutar', 1]], list.map((t) => [fmtDate(t.date), esc(t.description || t.category), esc(t.category), (t.type === 'gelir' ? '+' : '−') + money(t.amount)])) : '<p class="muted">Bu ay kayıt yok.</p>') +
@@ -383,6 +395,7 @@
       const cg = S.categoryTotals(y + '-01-01', y + '-12-31', 'gelir'), cx = S.categoryTotals(y + '-01-01', y + '-12-31', 'gider');
       return {
         file: 'yillik-ozet-' + y,
+        text: waTitle('Yıllık Gelir – Gider Özeti', y) + '\nGelir: ' + money(tg) + '\nGider: ' + money(tx) + '\nNet: ' + money(tg - tx) + '\n\n*Aylar*\n' + ms.filter((m) => m.gelir || m.gider).map((m) => '• ' + S.monthName(m.p) + ': +' + money(m.gelir) + ' / −' + money(m.gider)).join('\n') + '\n\n*Gider kategorileri*\n' + waCats(cx),
         csv: [['Ay', 'Gelir', 'Gider', 'Net']].concat(ms.map((m) => [S.monthLabel(m.p), numCsv(m.gelir), numCsv(m.gider), numCsv(m.net)]), [['Toplam', numCsv(tg), numCsv(tx), numCsv(tg - tx)]]),
         html: paperHead('Yıllık Gelir – Gider Özeti', y) +
           table([['Ay'], ['Gelir', 1], ['Gider', 1], ['Net', 1]], ms.map((m) => [S.monthName(m.p), money(m.gelir), money(m.gider), money(m.net)]).concat([['<b>Toplam</b>', '<b>' + money(tg) + '</b>', '<b>' + money(tx) + '</b>', '<b>' + money(tg - tx) + '</b>']])) +
@@ -397,8 +410,10 @@
         const late = S.flatLate(f, paid);
         return { f, cs, late };
       });
+      const lateY = rows.filter((r) => r.cs.includes('B'));
       return {
         file: 'aidat-durum-' + y,
+        text: waTitle('Aidat Durumu', y) + '\nAylık aidat: ' + money(dues) + '\n\n*Gecikmiş aidatı olan daireler*\n' + (lateY.length ? lateY.map((r) => '• Daire ' + r.f.no + ' – ' + r.cs.filter((c) => c === 'B').length + ' ay: ' + money(r.cs.filter((c) => c === 'B').length * dues)).join('\n') : '• Gecikmiş aidat yok'),
         csv: [['Daire', 'Sakin'].concat(months.map(S.monthShort), ['Güncel borç'])].concat(rows.map((r) => [r.f.no, r.f.name].concat(r.cs, [numCsv(r.late.length * dues)]))),
         html: paperHead('Aidat Durum Raporu', y) +
           table([['Daire'], ['Sakin']].concat(months.map((p) => [S.monthShort(p)]), [['Borç', 1]]), rows.map((r) => [esc(r.f.no), esc(r.f.name || '—')].concat(r.cs.map((c) => (c === 'B' ? '<b class="due">B</b>' : c)), [r.late.length ? money(r.late.length * dues) : '—'])), 'tight') +
@@ -419,6 +434,8 @@
       });
       return {
         file: 'ekstre-daire-' + f.no,
+        waPhone: f.phone,
+        text: waTitle('Aidat Hesap Ekstresi', 'Daire ' + f.no + (f.name ? ' · ' + f.name : '')) + '\nToplam ödenen: ' + money(tp) + '\nGüncel borç: ' + money(tl) + '\n\n' + rows.map((r) => '• ' + r[0] + ': ' + String(r[1]).replace(/<[^>]+>/g, '') + (r[2] !== '—' ? ' (' + r[2] + ')' : '')).join('\n'),
         csv: [['Dönem', 'Durum', 'Ödeme tarihi', 'Tutar']].concat(rows.map((r) => r.map((c) => String(c).replace(/<[^>]+>/g, '')))),
         html: paperHead('Daire Hesap Ekstresi', 'Daire ' + f.no + (f.name ? ' · ' + f.name : '')) + sumBoxes([['Toplam ödenen', money(tp)], ['Güncel borç', money(tl)]]) + table([['Dönem'], ['Durum'], ['Ödeme tarihi'], ['Tutar', 1]], rows),
       };
@@ -430,6 +447,7 @@
       const cx = S.categoryTotals(y + '-01-01', y + '-12-31', 'gider');
       return {
         file: 'toplanti-raporu-' + y,
+        text: waTitle('Kat Malikleri Toplantı Raporu', y) + '\nAçılış bakiyesi: ' + money(st.openingBalance) + '\n' + y + ' geliri: ' + money(tg) + '\n' + y + ' gideri: ' + money(tx) + '\nGüncel kasa: ' + money(S.balance()) + '\n\n*Harcamaların dağılımı*\n' + (cx.length ? cx.map((c) => '• ' + c.name + ': ' + money(c.amount) + ' (%' + (tx ? Math.round(c.amount / tx * 100) : 0) + ')').join('\n') : '• Kayıt yok') + '\n\n*Borcu olan daireler (güncel)*\n' + waDebts(),
         csv: [['Kategori', 'Tutar', 'Pay %']].concat(cx.map((c) => [c.name, numCsv(c.amount), tx ? numCsv(c.amount / tx * 100) : '0'])),
         html: paperHead('Kat Malikleri Toplantı Raporu', y) + sumBoxes([['Açılış bakiyesi', money(st.openingBalance)], [y + ' geliri', money(tg)], [y + ' gideri', money(tx)], ['Güncel kasa', money(S.balance())]]) +
           '<h3>Harcamaların dağılımı</h3>' + (cx.length ? table([['Kategori'], ['Tutar', 1], ['Pay', 1]], cx.map((c) => [esc(c.name), money(c.amount), '%' + (tx ? Math.round(c.amount / tx * 100) : 0)])) : '<p class="muted">Kayıt yok.</p>') +
@@ -439,6 +457,7 @@
     const fl = S.flats();
     return {
       file: 'sakin-listesi',
+      text: waTitle('Sakin Listesi', S.monthLabel(cur)) + '\n\n' + fl.map((f) => '• Daire ' + f.no + ' – ' + (f.name || '—') + ' (' + f.role + ')' + (f.phone ? ' · ' + f.phone : '') + (f.plate ? ' · ' + f.plate : '')).join('\n'),
       csv: [['Daire', 'Sakin', 'Statü', 'Telefon', 'Plaka', 'Acil durum kişisi', 'Acil durum telefonu']].concat(fl.map((f) => [f.no, f.name, f.role, f.phone, f.plate, f.emergencyName, f.emergencyPhone])),
       html: paperHead('Sakin ve Araç Listesi', S.monthLabel(cur)) + table([['Daire'], ['Sakin'], ['Statü'], ['Telefon'], ['Plaka'], ['Acil durum']], fl.map((f) => [esc(f.no), esc(f.name || '—'), esc(f.role), esc(f.phone), esc(f.plate), esc((f.emergencyName || '') + (f.emergencyPhone ? ' · ' + f.emergencyPhone : ''))]), 'tight'),
     };
@@ -456,7 +475,7 @@
     } else if (id === 'ekstre') {
       ctl = '<select aria-label="Daire" data-change="rep-flat">' + opts(S.flats().map((f) => [f.id, 'Daire ' + f.no + (f.name ? ' · ' + f.name : '')]), ui.repFlat) + '</select>';
     }
-    return head('Raporlar', 'Tek tıkla PDF, Excel veya yazdırma', ctl + '<button class="btn ghost" data-act="rep-csv">Excel</button><button class="btn ghost" data-act="rep-print">Yazdır</button><button class="btn primary" data-act="rep-print">PDF olarak kaydet</button>') +
+    return head('Raporlar', 'Tek tıkla PDF, Excel, WhatsApp veya yazdırma', ctl + '<button class="btn ghost" data-act="rep-wa">WhatsApp</button><button class="btn ghost" data-act="rep-csv">Excel</button><button class="btn ghost" data-act="rep-print">Yazdır</button><button class="btn primary" data-act="rep-print">PDF olarak kaydet</button>') +
       '<div class="cols top"><section class="replist no-print">' + REPORTS.map((r) => '<button class="repbtn' + (r[0] === id ? ' on' : '') + '" data-act="rep-pick" data-v="' + r[0] + '"><b>' + r[1] + '</b><small>' + r[2] + '</small></button>').join('') + '</section>' +
       '<section class="paper grow2">' + rep.html + '</section></div>';
   }
@@ -672,6 +691,15 @@
     'tpl-reset'() { S.updateSettings({ template: S.DEFAULT_TEMPLATE }); render(); },
     'rep-pick'(el) { ui.report = el.dataset.v; render(); },
     'rep-print'() { window.print(); },
+    'rep-wa'() {
+      if (!currentCsv || !currentCsv.text) return toast('Bu rapor için paylaşılacak metin yok.');
+      let text = currentCsv.text;
+      if (text.length > 3500) text = text.slice(0, 3500).replace(/\n[^\n]*$/, '') + '\n…(devamı için raporu PDF olarak paylaşın)';
+      const phone = S.normalizePhone(currentCsv.waPhone);
+      const url = (phone ? 'https://wa.me/' + phone : 'https://wa.me/') + '?text=' + encodeURIComponent(text);
+      const w = window.open(url, '_blank', 'noopener');
+      if (!w) location.href = url;
+    },
     'rep-csv'() { if (currentCsv && currentCsv.csv) downloadFile(currentCsv.file + '.csv', csvText(currentCsv.csv), 'text/csv;charset=utf-8'); else toast('Bu rapor için Excel çıktısı yok.'); },
   };
   const CHANGES = {
