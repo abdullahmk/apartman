@@ -265,10 +265,15 @@
     if (names.length === 1) return names[0];
     return names.slice(0, -1).join(', ') + ' ve ' + names[names.length - 1];
   }
+  /* Sakin yoksa (daire boşsa) iletişim ev sahibine yönlenir */
+  function contactOf(flat) {
+    if (flat.name) return { name: flat.name, phone: flat.phone || '', owner: false };
+    return { name: flat.ownerName || '', phone: flat.ownerPhone || '', owner: true };
+  }
   function fillTemplate(tpl, flat, late) {
     const dues = Number(db.settings.monthlyDues) || 0;
     const map = {
-      '{sakin}': flat.name || 'komşumuz', '{daire}': flat.no, '{apartman}': db.settings.apartmentName || 'Apartman',
+      '{sakin}': contactOf(flat).name || 'komşumuz', '{daire}': flat.no, '{apartman}': db.settings.apartmentName || 'Apartman',
       '{dönem}': periodsLabel(late), '{tutar}': money(late.length * dues),
     };
     return String(tpl).replace(/\{(sakin|daire|apartman|dönem|tutar)\}/g, (m) => map[m]);
@@ -351,7 +356,7 @@
     updateSettings, setup, addFlat, updateFlat, removeFlat, flats, flatById,
     addTx, updateTx, removeTx, txs,
     dueDate, isOverdue, paidSet, flatStart, flatLate, debtors, monthSummary, balance, lastMonths, yearMonths, categoryTotals,
-    periodsLabel, fillTemplate, normalizePhone, waUrl, sentKey, sentFor, logSent,
+    periodsLabel, contactOf, fillTemplate, normalizePhone, waUrl, sentKey, sentFor, logSent,
     exportData, importData,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

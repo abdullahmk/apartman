@@ -368,9 +368,10 @@
     const st = S.get().settings, deb = S.debtors();
     const list = deb.map((d) => {
       const key = S.sentKey(d.late), sent = S.sentFor(d.flat.id, key);
-      const url = S.waUrl(d.flat.phone, S.fillTemplate(st.template, d.flat, d.late));
+      const ct = S.contactOf(d.flat);
+      const url = S.waUrl(ct.phone, S.fillTemplate(st.template, d.flat, d.late));
       const btn = url ? '<a class="btn primary" data-act="wa" data-id="' + d.flat.id + '" href="' + esc(url) + '" target="_blank" rel="noopener">WhatsApp\'ta aç</a>' : '<button class="btn ghost" disabled>Telefon yok</button>';
-      return '<div class="lrow static big"><span class="no warn">' + esc(d.flat.no) + '</span><span class="who"><b>' + esc(d.flat.name || 'Sakin bilgisi yok') + '</b><small>' + esc(d.flat.phone || 'telefon yok') + ' · ' + d.late.length + ' ay · ' + esc(S.periodsLabel(d.late)) + '</small>' + (sent ? '<small class="sentmark">Mesaj hazırlandı: ' + fmtDate(sent.date) + '</small>' : '') + '</span><span class="amt warn">' + money(d.amount) + '</span>' + btn + '</div>';
+      return '<div class="lrow static big"><span class="no warn">' + esc(d.flat.no) + '</span><span class="who"><b>' + esc(ct.name || 'Sakin bilgisi yok') + '</b><small>' + (ct.owner ? 'Daire boş · Ev sahibi · ' : '') + esc(ct.phone || 'telefon yok') + ' · ' + d.late.length + ' ay · ' + esc(S.periodsLabel(d.late)) + '</small>' + (sent ? '<small class="sentmark">Mesaj hazırlandı: ' + fmtDate(sent.date) + '</small>' : '') + '</span><span class="amt warn">' + money(d.amount) + '</span>' + btn + '</div>';
     }).join('');
     return head('Borçlulara Mesaj', 'Mesaj hazırlanır, WhatsApp\'ta açılır, gönder tuşuna siz basarsınız') +
       '<div class="cols top"><section class="card grow2"><div class="card-h"><b>Borcu olan daireler · ' + deb.length + '</b></div>' + (list || '<p class="empty">Şu an borcu olan daire yok.</p>') + '</section>' +
