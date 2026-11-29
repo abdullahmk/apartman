@@ -186,14 +186,14 @@
       if (ui.flatFilter === 'owner' && r.f.role !== 'Ev sahibi') return false;
       if (ui.flatFilter === 'tenant' && r.f.role !== 'Kiracı') return false;
       if (ui.flatFilter === 'debt' && !r.late.length) return false;
-      if (q && (r.f.no + ' ' + r.f.name + ' ' + r.f.phone + ' ' + r.f.plate).toLowerCase().indexOf(q) < 0) return false;
+      if (q && (r.f.no + ' ' + r.f.name + ' ' + r.f.phone + ' ' + r.f.plate + ' ' + (r.f.name ? '' : (r.f.ownerName || '') + ' ' + (r.f.ownerPhone || ''))).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
     if (!rows.length) return '<p class="empty">Eşleşen daire yok.</p>';
     return rows.map((r) => {
       const f = r.f;
       const chip = f.noDues ? '<span class="chip muted">Muaf</span>' : r.late.length ? '<span class="chip warn">' + r.late.length + ' ay borç</span>' : '<span class="chip ok">Güncel</span>';
-      return '<button class="lrow flatrow" data-act="flat-open" data-id="' + f.id + '"><span class="no">' + esc(f.no) + '</span><span class="who"><b>' + esc(f.name || 'Sakin bilgisi yok') + '</b><small>' + esc(f.role) + ' · ' + esc(f.phone || 'telefon yok') + '</small></span>' + chip + '</button>';
+      return '<button class="lrow flatrow" data-act="flat-open" data-id="' + f.id + '"><span class="no">' + esc(f.no) + '</span>' + (f.name ? '<span class="who"><b>' + esc(f.name) + '</b><small>' + esc(f.role) + ' · ' + esc(f.phone || 'telefon yok') + '</small></span>' : '<span class="who"><b>' + esc(f.ownerName || 'Sakin bilgisi yok') + '</b><small>Daire boş' + (f.ownerName || f.ownerPhone ? ' · Ev sahibi · ' + esc(f.ownerPhone || 'telefon yok') : '') + '</small></span>') + chip + '</button>';
     }).join('');
   }
   function viewDaireler() {

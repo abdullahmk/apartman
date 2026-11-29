@@ -237,3 +237,4 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
 .histh { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .histrow { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; border-top: 1px solid var(--border2); font-size: 13px; }
 .histrow span, .histrow small { color: var(--muted, var(--text)); opacity: .8; }
+
