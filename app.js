@@ -619,8 +619,8 @@
         file: 'aidat-durum-' + y,
         csv: [['Daire', 'Sakin'].concat(months.map(S.monthShort), ['Güncel borç'])].concat(rows.map((r) => [r.f.no, who(r.f)].concat(r.cs, [numCsv(r.late.length * dues)]))),
         html: paperHead('Aidat Durum Raporu', y) +
-          table([['Daire'], ['Sakin']].concat(months.map((p) => [S.monthShort(p)]), [['Borç', 1]]), rows.map((r) => [esc(r.f.no), esc(who(r.f) || '—')].concat(r.cs.map((c) => (c === 'B' ? '<span class="mk warn" aria-label="Borç">!</span>' : c === 'Ö' ? '<span class="mk ok" aria-label="Ödendi">✓</span>' : c)), [r.late.length ? money(r.late.length * dues) : '—'])), 'tight') +
-          '<p class="muted"><span class="mk ok">✓</span> ödendi · <span class="mk warn">!</span> borç (vadesi geçmiş) · –: vadesi gelmedi · ·: takip dışı</p>',
+          table([['Daire'], ['Sakin']].concat(months.map((p) => [S.monthShort(p)]), [['Borç', 1]]), rows.map((r) => [esc(r.f.no), esc(who(r.f) || '—')].concat(r.cs.map((c) => (c === 'B' ? '<b class="due">B</b>' : c)), [r.late.length ? money(r.late.length * dues) : '—'])), 'tight') +
+          '<p class="muted">Ö: ödendi · B: borç (vadesi geçmiş) · –: vadesi gelmedi · ·: takip dışı</p>',
       };
     }
     if (id === 'ekstre') {
