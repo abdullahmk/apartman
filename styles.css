@@ -279,3 +279,10 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
 
 .paper.paper-light { --p-bg:#FFFFFF; --p-text:#1B2433; --p-border:#E1E6EF; --p-muted:#4B5870; --p-rule:#13203A; --p-box:#F3F5F8; --p-track:#EEF2F8; --p-line2:#BCC6D8; --p-due:#9A3412; }
 @media print { .paper { --p-bg:#FFFFFF; --p-text:#1B2433; --p-border:#E1E6EF; --p-muted:#4B5870; --p-rule:#13203A; --p-box:#F3F5F8; --p-track:#EEF2F8; --p-line2:#BCC6D8; --p-due:#9A3412; } }
+
+.paper .pv { display: inline-block; min-width: 16px; padding: 1px 3px; border-radius: 3px; outline: 1.5px dashed var(--p-due); outline-offset: -1px; background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(154,52,18,.22) 3px 4.5px); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+:root[data-theme="dark"] .paper:not(.paper-light) .pv { background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(245,176,90,.28) 3px 4.5px); }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] .paper:not(.paper-light) .pv { background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(245,176,90,.28) 3px 4.5px); } }
+@media print { :root .paper .pv { background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(154,52,18,.22) 3px 4.5px) !important; } }
+.paper .pnote { display: block; color: var(--p-due); font-size: 10px; margin-top: 1px; }
+.paper .ptag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: rgba(217,119,6,.18); color: var(--p-due); font-size: 11px; font-weight: 600; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

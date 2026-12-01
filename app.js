@@ -612,15 +612,18 @@
         const start = S.flatStart(f);
         const cs = months.map((p) => (f.noDues || p < start ? '·' : paid.has(f.id + '|' + p) ? 'Ö' : S.isOverdue(p) ? 'B' : '–'));
         const late = S.flatLate(f, paid);
-        return { f, cs, late };
+        const pv = months.map((p, i) => (cs[i] === 'B' ? S.residentFor(f, p) : null));
+        const pg = []; late.forEach((p) => { const rr = S.residentFor(f, p); if (!rr) return; let g = pg.find((x) => x.r === rr); if (!g) pg.push(g = { r: rr, n: 0 }); g.n++; });
+        const note = pg.length ? pg.map((g) => esc(g.r.name || 'Önceki sakin') + ': ' + g.n + ' ay (' + money(g.n * dues) + ')').join(' · ') + ' · Şimdiki: ' + (late.length - pg.reduce((a, g) => a + g.n, 0)) + ' ay' : '';
+        return { f, cs, late, pv, note };
       });
       const lateY = rows.filter((r) => r.cs.includes('B'));
       return {
         file: 'aidat-durum-' + y,
-        csv: [['Daire', 'Sakin'].concat(months.map(S.monthShort), ['Güncel borç'])].concat(rows.map((r) => [r.f.no, who(r.f)].concat(r.cs, [numCsv(r.late.length * dues)]))),
+        csv: [['Daire', 'Sakin'].concat(months.map(S.monthShort), ['Güncel borç'])].concat(rows.map((r) => [r.f.no, who(r.f)].concat(r.cs.map((c, i) => (r.pv[i] ? 'B (' + (r.pv[i].name || 'önceki sakin') + ')' : c)), [numCsv(r.late.length * dues)]))),
         html: paperHead('Aidat Durum Raporu', y) +
-          table([['Daire'], ['Sakin']].concat(months.map((p) => [S.monthShort(p)]), [['Borç', 1]]), rows.map((r) => [esc(r.f.no), esc(who(r.f) || '—')].concat(r.cs.map((c) => (c === 'B' ? '<b class="due">B</b>' : c)), [r.late.length ? money(r.late.length * dues) : '—'])), 'tight') +
-          '<p class="muted">Ö: ödendi · B: borç (vadesi geçmiş) · –: vadesi gelmedi · ·: takip dışı</p>',
+          table([['Daire'], ['Sakin']].concat(months.map((p) => [S.monthShort(p)]), [['Borç', 1]]), rows.map((r) => [esc(r.f.no), esc(who(r.f) || '—') + (r.note ? '<small class="pnote">' + r.note + '</small>' : '')].concat(r.cs.map((c, i) => (c === 'B' ? '<b class="due' + (r.pv[i] ? ' pv' : '') + '"' + (r.pv[i] ? ' title="Önceki sakin: ' + esc(r.pv[i].name || '') + '"' : '') + '>B</b>' : c)), [r.late.length ? money(r.late.length * dues) : '—'])), 'tight') +
+          '<p class="muted">Ö: ödendi · B: borç (vadesi geçmiş) · ' + (rows.some((r) => r.note) ? '<b class="due pv">B</b>: önceki sakin / ev sahibinin borcu · ' : '') + '–: vadesi gelmedi · ·: takip dışı</p>',
       };
     }
     if (id === 'ekstre') {
@@ -629,16 +632,21 @@
       const paid = S.paidSet(), txs = S.txs();
       const periods = S.monthsBetween(S.flatStart(f), cur).reverse();
       let tp = 0, tl = 0;
+      const pgs = [];
       const rows = periods.map((p) => {
         const t = txs.find((x) => x.type === 'gelir' && x.category === 'Aidat' && x.flatId === f.id && x.period === p);
         if (t) { tp += Number(t.amount); return [S.monthLabel(p), 'Ödendi', fmtDate(t.date), money(t.amount)]; }
-        if (S.isOverdue(p)) { tl += dues; return [S.monthLabel(p), '<b class="due">Borç</b>', '—', money(dues)]; }
+        if (S.isOverdue(p)) {
+          tl += dues; const pr = S.residentFor(f, p);
+          if (pr) { let g = pgs.find((x) => x.r === pr); if (!g) pgs.push(g = { r: pr, n: 0 }); g.n++; }
+          return [S.monthLabel(p), '<b class="due">Borç</b>' + (pr ? '<span class="ptag">Önceki sakin: ' + esc(pr.name || 'isimsiz') + '</span>' : ''), '—', money(dues)];
+        }
         return [S.monthLabel(p), 'Vadesi gelmedi', '—', money(dues)];
       });
       return {
         file: 'ekstre-daire-' + f.no,
         csv: [['Dönem', 'Durum', 'Ödeme tarihi', 'Tutar']].concat(rows.map((r) => r.map((c) => String(c).replace(/<[^>]+>/g, '')))),
-        html: paperHead('Daire Hesap Ekstresi', 'Daire ' + f.no + (who(f) ? ' · ' + who(f) : '')) + sumBoxes([['Toplam ödenen', money(tp)], ['Güncel borç', money(tl)]]) + table([['Dönem'], ['Durum'], ['Ödeme tarihi'], ['Tutar', 1]], rows),
+        html: paperHead('Daire Hesap Ekstresi', 'Daire ' + f.no + (who(f) ? ' · ' + who(f) : '')) + sumBoxes([['Toplam ödenen', money(tp)], ['Güncel borç', money(tl)]].concat(pgs.length ? pgs.map((g) => [esc(g.r.name || 'Önceki sakin') + ' (önceki sakin)', money(g.n * dues)]).concat([[esc(who(f) || 'Şimdiki sakin') + ' (şimdiki)', money(tl - pgs.reduce((a, g) => a + g.n * dues, 0))]]) : [])) + table([['Dönem'], ['Durum'], ['Ödeme tarihi'], ['Tutar', 1]], rows),
       };
     }
     const fl = S.flats();
