@@ -13,7 +13,7 @@
   /* bilgisayar saati geride olsa bile düzenleme, kaydın önceki sürümünden hep yeni sayılır */
   const stamp = (old) => Math.max(nowMs(), (Number(old) || 0) + 1);
   const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-  const MONTHS_SHORT = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+  const MONTHS_SHORT = MONTHS; // kısaltma kullanılmaz: tam ay adları
 
   const ymOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1);
   const isoDate = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -29,7 +29,7 @@
     return out;
   }
   const monthName = (p) => MONTHS[Number(p.slice(5, 7)) - 1];
-  const monthShort = (p) => MONTHS_SHORT[Number(p.slice(5, 7)) - 1];
+  const monthShort = (p) => MONTHS[Number(p.slice(5, 7)) - 1];
   const monthLabel = (p) => monthName(p) + ' ' + p.slice(0, 4);
 
   const nf = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
@@ -53,7 +53,7 @@
         u: 0, setupDone: false, apartmentName: '', monthlyDues: 1500, dueDay: 5,
         trackingStart: '', openingBalance: 0, reminderDay: 6, template: DEFAULT_TEMPLATE,
       },
-      flats: [], tx: [], sent: [],
+      flats: [], tx: [], sent: [], tasks: [],
       meta: { lastSync: 0, dirty: false, forceOverwrite: false },
     };
   }
@@ -66,6 +66,7 @@
       flats: Array.isArray(o.flats) ? o.flats : [],
       tx: Array.isArray(o.tx) ? o.tx : [],
       sent: Array.isArray(o.sent) ? o.sent : [],
+      tasks: Array.isArray(o.tasks) ? o.tasks : [],
       meta: Object.assign(e.meta, o.meta || {}),
     };
   }
@@ -118,7 +119,7 @@
   function setMeta(p) { Object.assign(db.meta, p); persist(); }
 
   function serialize() {
-    return { v: 1, settings: db.settings, flats: db.flats, tx: db.tx, sent: db.sent };
+    return { v: 1, settings: db.settings, flats: db.flats, tx: db.tx, sent: db.sent, tasks: db.tasks };
   }
   function mergeList(a, b) {
     const map = new Map();
@@ -136,11 +137,12 @@
       flats: mergeList(l.flats, r.flats),
       tx: mergeList(l.tx, r.tx),
       sent: mergeList(l.sent, r.sent),
+      tasks: mergeList(l.tasks, r.tasks),
     };
   }
   function replaceData(data, opts) {
     const n = normalize(data);
-    db = { v: 1, settings: n.settings, flats: n.flats, tx: n.tx, sent: n.sent, meta: db.meta };
+    db = { v: 1, settings: n.settings, flats: n.flats, tx: n.tx, sent: n.sent, tasks: n.tasks, meta: db.meta };
     if (opts && opts.dirty) db.meta.dirty = true;
     persist();
     notify();
@@ -200,6 +202,24 @@
   const removeTx = (id) => updateTx(id, { del: true });
   const txs = () => db.tx.filter((t) => !t.del).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.u || 0) - (a.u || 0)));
 
+  /* --- işler (apartman geneli yapılacaklar) --- */
+  function addTask(t) {
+    const o = Object.assign({ id: uid(), title: '', note: '', priority: 'normal', status: 'open', due: '', estimate: 0, suggestExpense: true, doneAt: '', expenseTxId: '', u: nowMs() }, t);
+    db.tasks.push(o);
+    commit();
+    return o;
+  }
+  function updateTask(id, p) {
+    const t = db.tasks.find((x) => x.id === id);
+    if (!t) return null;
+    Object.assign(t, p, { u: stamp(t.u) });
+    commit();
+    return t;
+  }
+  const removeTask = (id) => updateTask(id, { del: true });
+  const tasks = () => db.tasks.filter((t) => !t.del);
+  const taskById = (id) => db.tasks.find((t) => t.id === id && !t.del);
+
   /* --- aidat hesapları --- */
   function dueDate(period) {
     const [y, m] = period.split('-').map(Number);
@@ -217,6 +237,16 @@
     if (f.noDues) return [];
     paid = paid || paidSet();
     return monthsBetween(flatStart(f), curYm()).filter((p) => isOverdue(p) && !paid.has(f.id + '|' + p));
+  }
+  /* Bu dönemin aidatı hangi sakine ait? null = şu anki sakin, nesne = önceki sakin kaydı */
+  function residentFor(f, p) {
+    const hist = f.history || [];
+    if (!hist.length) return null;
+    const dd = p + '-' + pad(Math.min(Number(db.settings.dueDay) || 5, 28));
+    const b = f.moveIn || hist[hist.length - 1].to;
+    if (!b || dd >= b) return null;
+    for (let i = 0; i < hist.length; i++) if (hist[i].to && dd < hist[i].to) return hist[i];
+    return hist[hist.length - 1];
   }
   function debtors() {
     const paid = paidSet();
@@ -353,8 +383,8 @@
     revision, clock, uid, pad, ymOf, isoDate, curYm, addMonths, monthsBetween, monthName, monthShort, monthLabel, MONTHS, MONTHS_SHORT,
     money, parseAmount, DEFAULT_TEMPLATE,
     get, meta, setMeta, markSynced, onChange, serialize, merge, replaceData, backupLocal, normalize,
-    updateSettings, setup, addFlat, updateFlat, removeFlat, flats, flatById,
-    addTx, updateTx, removeTx, txs,
+    residentFor, updateSettings, setup, addFlat, updateFlat, removeFlat, flats, flatById,
+    addTx, updateTx, removeTx, txs, addTask, updateTask, removeTask, tasks, taskById,
     dueDate, isOverdue, paidSet, flatStart, flatLate, debtors, monthSummary, balance, lastMonths, yearMonths, categoryTotals,
     periodsLabel, contactOf, fillTemplate, normalizePhone, waUrl, sentKey, sentFor, logSent,
     exportData, importData,
