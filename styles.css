@@ -269,3 +269,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
 .cell.due.prev, .legend2 b.due.prev { background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgba(0,0,0,.14) 5px 7px); outline: 2px dashed var(--cell-due); outline-offset: -2px; }
 .legend2 b.due.prev { display: inline-block; padding: 0 6px; border-radius: 4px; background-color: var(--cell-due-bg); }
 .matrix tbody th .split { display: block; font-weight: 400; font-size: 11px; color: var(--muted); white-space: normal; }
+
+.histbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.histline { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.histdel { background: transparent; border: 0; color: var(--warn); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; min-height: 44px; padding: 0 8px; }

@@ -175,7 +175,7 @@
       '<nav aria-label="Ana menü">' + NAV.map((n) => '<a class="nav-item' + (n[0] === r ? ' active' : '') + '" href="#/' + n[0] + '"' + (n[0] === r ? ' aria-current="page"' : '') + '>' + svg(ICON[n[0]], 18) + '<span>' + n[1] + '</span></a>').join('') + '</nav>' +
       '<div class="side-foot">' + chip + '</div>';
     $('#topbar').innerHTML = '<div class="tb-name">' + esc(name) + '</div>' + chip;
-    const moreActive = ['mesaj', 'raporlar', 'ayarlar'].indexOf(r) >= 0;
+    const moreActive = ['isler', 'mesaj', 'raporlar', 'ayarlar'].indexOf(r) >= 0;
     $('#bottombar').innerHTML = BOTTOM.map((n) => '<a class="bb-item' + (n[0] === r ? ' active' : '') + '" href="#/' + n[0] + '">' + svg(ICON[n[0]], 22) + '<span>' + n[1] + '</span></a>').join('') +
       '<button class="bb-item' + (moreActive ? ' active' : '') + '" data-act="more">' + svg(ICON.more, 22) + '<span>Daha fazla</span></button>';
   }
@@ -245,11 +245,20 @@
     const today = S.isoDate(S.clock.today());
     const fld = (label, name, val, extra) => '<label class="f">' + label + '<input name="' + name + '" value="' + esc(val || '') + '" ' + (extra || '') + '></label>';
     return '<form data-form="flatmove" data-id="' + f.id + '"><h2>Daire ' + esc(f.no) + ' · Sakin değişti</h2>' +
-      '<p class="muted">Şu anki sakin (' + esc(f.name || 'isimsiz') + ') geçmişe kaydedilir. Aidat ödemeleri ve borçlar daireye bağlı olduğu için olduğu gibi kalır.</p>' +
+      '<p class="muted">' + (f.name || f.phone ? 'Şu anki sakin (' + esc(f.name || 'isimsiz') + ') geçmişe kaydedilir.' : 'Daire şu an boş.') + ' Aidat ödemeleri ve borçlar daireye bağlı olduğu için olduğu gibi kalır.</p>' +
       '<div class="two"><label class="f">Eski sakinin çıkış tarihi<input type="date" name="to" required value="' + today + '"></label><label class="f">Yeni sakinin giriş tarihi<input type="date" name="moveIn" value="' + today + '"></label></div>' +
+      (f.name || f.phone ? '' : '<div class="histbox"><b>Daire boştu · önceki ev sahibi</b><p class="muted">Bu kişi geçmişe kaydedilir. Bilmiyorsanız boş bırakın; yine de bu tarihten önceki borçlar “Önceki ev sahibi”ne ait görünür.</p><div class="two">' + fld('Önceki ev sahibi', 'prevName', f.ownerName) + fld('Telefon', 'prevPhone', f.ownerPhone, 'type="tel" inputmode="tel"') + '</div></div>') +
       fld('Yeni sakin adı soyadı', 'name', '', 'required') +
       '<div class="two"><label class="f">Statü<select name="role"><option>Ev sahibi</option><option>Kiracı</option></select></label>' + fld('Telefon', 'phone', '', 'type="tel" inputmode="tel"') + '</div>' +
+      '<p class="muted">Statü “Ev sahibi” seçilirse yeni sakin aynı zamanda dairenin ev sahibi olarak da kaydedilir.</p>' +
       '<div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="flat-open" data-id="' + f.id + '">Vazgeç</button><button class="btn primary">Değişikliği kaydet</button></div></form>';
+  }
+  function histAddForm(f) {
+    return '<form data-form="histadd" data-id="' + f.id + '"><h2>Daire ' + esc(f.no) + ' · Önceki kişi ekle</h2><p class="muted">Geçmişte dairede oturmuş ya da dairenin sahibi olmuş birini ekleyin. Çıkış tarihinden önceki aylardaki borçlar bu kişiye ait görünür.</p>' +
+      '<label class="f">Ad soyad<input name="name" required></label>' +
+      '<div class="two"><label class="f">Statü<select name="role"><option>Ev sahibi</option><option>Kiracı</option></select></label><label class="f">Telefon<input name="phone" type="tel" inputmode="tel"></label></div>' +
+      '<div class="two"><label class="f">Giriş tarihi (isteğe bağlı)<input type="date" name="from"></label><label class="f">Çıkış / devir tarihi<input type="date" name="to" required></label></div>' +
+      '<div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="flat-open" data-id="' + f.id + '">Vazgeç</button><button class="btn primary">Ekle</button></div></form>';
   }
   function flatForm(f) {
     const isNew = !f.id;
@@ -267,8 +276,8 @@
       '<div class="two">' + fld('Ev sahibi (kiracıysa)', 'ownerName', f.ownerName) + fld('Ev sahibi telefonu', 'ownerPhone', f.ownerPhone, 'type="tel" inputmode="tel"') + '</div>' +
       '<div class="two">' + fld('Acil durum kişisi', 'emergencyName', f.emergencyName) + fld('Acil durum telefonu', 'emergencyPhone', f.emergencyPhone, 'type="tel" inputmode="tel"') + '</div>' +
       '<label class="f">Not<textarea name="note" rows="2">' + esc(f.note || '') + '</textarea></label>' +
-      (isNew ? '' : '<div class="histbox"><div class="histh"><b>Sakin geçmişi</b><button type="button" class="btn ghost" data-act="flat-change" data-id="' + f.id + '">Sakin değişti</button></div>' +
-        ((f.history || []).length ? (f.history || []).slice().reverse().map((h) => '<div class="histrow"><b>' + esc(h.name || 'İsimsiz') + '</b><span>' + esc(h.role || '') + (h.from || h.to ? ' · ' + (h.from ? fmtDate(h.from) : '…') + ' – ' + (h.to ? fmtDate(h.to) : '…') : '') + '</span>' + (h.debt ? '<small>Çıkışta borç: ' + money(h.debt) + '</small>' : '') + '</div>').join('') : '<p class="muted">Önceki sakin kaydı yok.</p>') + '</div>') +
+      (isNew ? '' : '<div class="histbox"><div class="histh"><b>Sakin geçmişi</b><span class="histbtns"><button type="button" class="btn ghost" data-act="hist-add" data-id="' + f.id + '">Önceki kişi ekle</button><button type="button" class="btn ghost" data-act="flat-change" data-id="' + f.id + '">Sakin değişti</button></span></div>' +
+        ((f.history || []).length ? (f.history || []).map((h, i) => [h, i]).reverse().map((x) => { const h = x[0]; return '<div class="histrow"><div class="histline"><b>' + esc(h.name || 'İsimsiz') + '</b><button type="button" class="histdel" data-act="hist-del" data-id="' + f.id + '" data-i="' + x[1] + '" aria-label="Geçmiş kaydını sil">Sil</button></div><span>' + esc(h.role || '') + (h.from || h.to ? ' · ' + (h.from ? fmtDate(h.from) : '…') + ' – ' + (h.to ? fmtDate(h.to) : '…') : '') + '</span>' + (h.debt ? '<small>Çıkışta borç: ' + money(h.debt) + '</small>' : '') + '</div>'; }).join('') : '<p class="muted">Önceki sakin kaydı yok.</p>') + '</div>') +
       '<label class="chk"><input type="checkbox" name="noDues"' + (f.noDues ? ' checked' : '') + '>Bu daire aidat takibi dışında</label>' +
       '<div class="actions">' + (isNew ? '' : '<button type="button" class="btn danger" data-act="flat-del" data-id="' + f.id + '">Sil</button>') +
       (isNew ? '' : '<a class="btn ghost" href="#/raporlar" data-act="flat-statement" data-id="' + f.id + '">Hesap ekstresi</a>') +
@@ -720,6 +729,17 @@
       render(); toast('Ayarlar kaydedildi');
     },
     reminder(fd) { S.updateSettings({ reminderDay: Math.max(1, Math.min(28, parseInt(fd.get('reminderDay'), 10) || 6)) }); render(); toast('Hatırlatma günü kaydedildi'); },
+    histadd(fd, form) {
+      const f = S.flatById(form.dataset.id);
+      if (!f) return;
+      const name = String(fd.get('name')).trim(), to = fd.get('to');
+      if (!name || !to) return toast('Ad ve çıkış tarihini yazın.');
+      undoPush(f.id, 'Daire ' + f.no + ' önceki kişi ekleme');
+      const hist = (f.history || []).concat([{ name, role: fd.get('role'), phone: String(fd.get('phone')).trim(), plate: '', from: fd.get('from') || '', to, debt: 0 }]);
+      hist.sort((a, b) => String(a.to || '9999').localeCompare(String(b.to || '9999')));
+      S.updateFlat(f.id, { history: hist });
+      render(); openModal(flatForm(S.flatById(f.id))); toast('Geçmişe eklendi', ['Geri al', 'flat-undo']);
+    },
     flatmove(fd, form) {
       const f = S.flatById(form.dataset.id);
       if (!f) return;
@@ -729,8 +749,11 @@
       const debt = f.noDues ? 0 : S.flatLate(f, S.paidSet()).length * dues;
       const hist = (f.history || []).slice();
       if (f.name || f.phone) hist.push({ name: f.name || '', role: f.role || '', phone: f.phone || '', plate: f.plate || '', from: f.moveIn || '', to: fd.get('to') || '', debt });
+      else hist.push({ name: String(fd.get('prevName') || '').trim() || 'Önceki ev sahibi', role: 'Ev sahibi', phone: String(fd.get('prevPhone') || '').trim(), plate: '', from: '', to: fd.get('to') || '', debt });
+      const asOwner = fd.get('role') === 'Ev sahibi';
       undoPush(f.id, 'Daire ' + f.no + ' sakin değişikliği');
       S.updateFlat(f.id, { history: hist, name, role: fd.get('role'), phone: String(fd.get('phone')).trim(), email: '', plate: '', moveIn: fd.get('moveIn') || '' });
+      if (asOwner) S.updateFlat(f.id, { ownerName: '', ownerPhone: '' });
       render(); openModal(flatForm(S.flatById(f.id))); toast('Sakin değişikliği kaydedildi.', ['Geri al', 'flat-undo']);
     },
     flat(fd, form) {
@@ -839,7 +862,7 @@
     'modal-close': () => closeModal(),
     backdrop(el, e) { if (e.target === el && !$('#modal-root').dataset.locked) closeModal(); },
     more() {
-      openModal('<h2>Daha fazla</h2><div class="choices">' + [['mesaj', 'Borçlulara Mesaj'], ['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']].map((n) => '<a class="choice" href="#/' + n[0] + '" data-act="modal-close"><b>' + n[1] + '</b></a>').join('') + '</div>', { noFocus: true });
+      openModal('<h2>Daha fazla</h2><div class="choices">' + [['isler', 'İşler'], ['mesaj', 'Borçlulara Mesaj'], ['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']].map((n) => '<a class="choice" href="#/' + n[0] + '" data-act="modal-close"><b>' + n[1] + '</b></a>').join('') + '</div>', { noFocus: true });
     },
     'sync-chip'() { const di = D.state(); if (!di.configured || !di.email) { location.hash = '#/ayarlar'; return; } doSync(true); },
     'drive-connect': async () => {
@@ -865,6 +888,15 @@
     },
     'flat-statement'(el) { ui.report = 'ekstre'; ui.repFlat = el.dataset.id; closeModal(); if (route() === 'raporlar') render(); },
     'flat-undo'() { undoFlat(); },
+    'hist-add'(el) { openModal(histAddForm(S.flatById(el.dataset.id))); },
+    'hist-del'(el) {
+      const f = S.flatById(el.dataset.id), i = Number(el.dataset.i);
+      if (!f || !(f.history || [])[i]) return;
+      if (!window.confirm('“' + (f.history[i].name || 'İsimsiz') + '” geçmiş kaydı silinsin mi? Bu kişiye ait borçlar şimdiki sakine ait görünür.')) return;
+      undoPush(f.id, 'Daire ' + f.no + ' geçmiş kaydı silme');
+      S.updateFlat(f.id, { history: f.history.filter((_, k) => k !== i) });
+      render(); openModal(flatForm(S.flatById(f.id))); toast('Kayıt silindi', ['Geri al', 'flat-undo']);
+    },
     'task-new'() { openModal(taskForm({})); },
     'task-open'(el) { const t = S.taskById(el.dataset.id); if (t) openModal(taskForm(t)); },
     'task-toggle'(el) {
