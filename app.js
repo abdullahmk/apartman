@@ -85,6 +85,7 @@
     const src = document.querySelector('.paper');
     if (!src || !currentCsv) return toast('Kaydedilecek rapor yok.');
     const w = Math.ceil(src.getBoundingClientRect().width), h = Math.ceil(src.scrollHeight);
+    src.classList.add('paper-light');
     const clone = src.cloneNode(true);
     const inline = (a, b) => {
       const cs = getComputedStyle(a);
@@ -94,6 +95,7 @@
       for (let i = 0; i < a.children.length; i++) inline(a.children[i], b.children[i]);
     };
     inline(src, clone);
+    src.classList.remove('paper-light');
     clone.style.margin = '0'; clone.style.width = w + 'px'; clone.style.height = h + 'px'; clone.style.border = '0'; clone.style.borderRadius = '0';
     const xml = new XMLSerializer().serializeToString(clone);
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + xml.replace(/^<([a-z]+)/, '<$1 xmlns="http://www.w3.org/1999/xhtml"') + '</foreignObject></svg>';
@@ -481,7 +483,8 @@
         return '<td><button class="cell fut" data-act="pay-open" data-flat="' + f.id + '" data-period="' + p + '" aria-label="Daire ' + esc(f.no) + ' ' + S.monthLabel(p) + ' henüz vadesi gelmedi">–</button></td>';
       }).join('');
       const late = S.flatLate(f, paid), prevN = late.filter((p) => S.residentFor(f, p)).length, curN = late.length - prevN;
-      const split = prevN ? '<small class="split">Önceki sakin: ' + prevN + ' ay (' + money(prevN * dues) + ')' + (curN ? ' · Şimdiki: ' + curN + ' ay (' + money(curN * dues) + ')' : '') + '</small>' : '';
+      const pg = []; late.forEach((p) => { const r = S.residentFor(f, p); if (!r) return; let g = pg.find((x) => x.r === r); if (!g) pg.push(g = { r, n: 0 }); g.n++; });
+      const split = prevN ? '<small class="split">' + pg.map((g) => esc(g.r.name || 'Önceki sakin') + ': ' + g.n + ' ay (' + money(g.n * dues) + ')').join(' · ') + (curN ? ' · ' + esc(who(f) || 'Şimdiki') + ': ' + curN + ' ay (' + money(curN * dues) + ')' : '') + '</small>' : '';
       return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + (who(f) ? esc(who(f)) : '—') + split + '</th>' + cells + '</tr>';
     }).join('') || '<tr><td colspan="13" class="empty">Eşleşen daire yok.</td></tr>';
     const rows = buildRows();
@@ -508,25 +511,37 @@
     const d = deb[0] || { flat: { no: '7', name: 'Mehmet Aksoy' }, late: [S.addMonths(S.curYm(), -1), S.curYm()] };
     return '<div class="prevlabel">Önizleme · Daire ' + esc(d.flat.no) + '</div><div class="bubble">' + esc(S.fillTemplate(st.template, d.flat, d.late)) + '</div>';
   }
+  function mesajRows() {
+    const dues = Number(S.get().settings.monthlyDues) || 0, out = [];
+    S.debtors().forEach((d) => {
+      const f = d.flat, hist = f.history || [], groups = {};
+      d.late.forEach((p) => { const r = S.residentFor(f, p), g = r ? 'h' + hist.indexOf(r) : 'cur'; (groups[g] = groups[g] || []).push(p); });
+      Object.keys(groups).sort((x, y) => (x === 'cur') - (y === 'cur') || x.localeCompare(y)).forEach((g) => {
+        const late = groups[g], row = { flat: f, late, amount: late.length * dues, grp: g, prev: g !== 'cur' };
+        if (g === 'cur') row.ct = S.contactOf(f); else { const h = hist[Number(g.slice(1))] || {}; row.ct = { name: h.name || '', phone: h.phone || '', owner: false }; }
+        out.push(row);
+      });
+    });
+    return out;
+  }
   const mesajMatch = (d) => {
     const q = (ui.mesajSearch || '').trim().toLowerCase();
     if (!q) return true;
-    const ct = S.contactOf(d.flat);
-    return (flatText(d.flat) + ' ' + ct.name + ' ' + ct.phone).toLowerCase().indexOf(q) >= 0;
+    return (flatText(d.flat) + ' ' + d.ct.name + ' ' + d.ct.phone).toLowerCase().indexOf(q) >= 0;
   };
   function mesajListHtml() {
-    const st = S.get().settings, all = S.debtors(), deb = all.filter(mesajMatch);
+    const st = S.get().settings, all = mesajRows(), deb = all.filter(mesajMatch);
     const list = deb.map((d) => {
-      const key = S.sentKey(d.late), sent = S.sentFor(d.flat.id, key);
-      const ct = S.contactOf(d.flat);
-      const url = S.waUrl(ct.phone, S.fillTemplate(st.template, d.flat, d.late));
-      const btn = url ? '<a class="btn primary" data-act="wa" data-id="' + d.flat.id + '" href="' + esc(url) + '" target="_blank" rel="noopener">WhatsApp\'ta aç</a>' : '<button class="btn ghost" disabled>Telefon yok</button>';
-      return '<div class="lrow static big"><span class="no warn">' + esc(d.flat.no) + '</span><span class="who"><b>' + esc(ct.name || 'Sakin bilgisi yok') + '</b><small>' + (ct.owner ? 'Daire boş · Ev sahibi · ' : '') + esc(ct.phone || 'telefon yok') + ' · ' + d.late.length + ' ay · ' + esc(S.periodsLabel(d.late)) + '</small>' + (sent ? '<small class="sentmark">Mesaj hazırlandı: ' + fmtDate(sent.date) + '</small>' : '') + '</span><span class="amt warn">' + money(d.amount) + '</span>' + btn + '</div>';
+      const key = S.sentKey(d.late) + (d.prev ? '|' + d.grp : ''), sent = S.sentFor(d.flat.id, key);
+      const ct = d.ct;
+      const url = S.waUrl(ct.phone, S.fillTemplate(st.template, d.flat, d.late, ct.name));
+      const btn = url ? '<a class="btn primary" data-act="wa" data-id="' + d.flat.id + '" data-grp="' + d.grp + '" href="' + esc(url) + '" target="_blank" rel="noopener">WhatsApp\'ta aç</a>' : '<button class="btn ghost" disabled>Telefon yok</button>';
+      return '<div class="lrow static big"><span class="no warn">' + esc(d.flat.no) + '</span><span class="who"><b>' + esc(ct.name || (d.prev ? 'Önceki sakin' : 'Sakin bilgisi yok')) + '</b><small>' + (d.prev ? 'Önceki sakin · ' : (ct.owner ? 'Daire boş · Ev sahibi · ' : '')) + esc(ct.phone || 'telefon yok') + ' · ' + d.late.length + ' ay · ' + esc(S.periodsLabel(d.late)) + '</small>' + (sent ? '<small class="sentmark">Mesaj hazırlandı: ' + fmtDate(sent.date) + '</small>' : '') + '</span><span class="amt warn">' + money(d.amount) + '</span>' + btn + '</div>';
     }).join('');
     return list || (all.length ? '<p class="empty">Eşleşen daire yok.</p>' : '<p class="empty">Şu an borcu olan daire yok.</p>');
   }
   function viewMesaj() {
-    const st = S.get().settings, deb = S.debtors();
+    const st = S.get().settings, deb = mesajRows();
     return head('Borçlulara Mesaj', 'Mesaj hazırlanır, WhatsApp\'ta açılır, gönder tuşuna siz basarsınız') +
       '<div class="cols top"><section class="card grow2"><div class="card-h"><b>Borcu olan daireler · ' + deb.length + '</b></div>' + (deb.length ? '<div class="toolbar"><input type="search" id="mesaj-q" aria-label="Ara" placeholder="Daire no veya isim ara" value="' + esc(ui.mesajSearch || '') + '"></div>' : '') + '<div id="mesaj-list">' + mesajListHtml() + '</div></section>' +
       '<section class="card grow1"><div class="card-h"><b>Mesaj şablonu</b></div><label class="f">Metin<textarea id="tpl" rows="6" data-input="tpl">' + esc(st.template) + '</textarea></label>' +
@@ -922,10 +937,10 @@
     'pay-open'(el) { openModal(payForm(el.dataset.flat, el.dataset.period)); },
     'pay-del'(el) { if (window.confirm('Bu ödeme kaydı silinsin mi?')) { S.removeTx(el.dataset.id); closeModal(); render(); toast('Ödeme silindi'); } },
     wa(el, e) {
-      const d = S.debtors().find((x) => x.flat.id === el.dataset.id);
+      const d = mesajRows().find((x) => x.flat.id === el.dataset.id && x.grp === (el.dataset.grp || 'cur'));
       if (!d) return;
-      const key = S.sentKey(d.late), prev = S.sentFor(d.flat.id, key);
-      if (prev && !window.confirm('Bu daireye bu borç için ' + fmtDate(prev.date) + ' tarihinde mesaj hazırlanmıştı. Tekrar açılsın mı?')) { e.preventDefault(); return; }
+      const key = S.sentKey(d.late) + (d.prev ? '|' + d.grp : ''), prev = S.sentFor(d.flat.id, key);
+      if (prev && !window.confirm('Bu kişiye bu borç için ' + fmtDate(prev.date) + ' tarihinde mesaj hazırlanmıştı. Tekrar açılsın mı?')) { e.preventDefault(); return; }
       S.logSent(d.flat.id, key);
       setTimeout(refreshIfIdle, 600);
     },

@@ -300,10 +300,10 @@
     if (flat.name) return { name: flat.name, phone: flat.phone || '', owner: false };
     return { name: flat.ownerName || '', phone: flat.ownerPhone || '', owner: true };
   }
-  function fillTemplate(tpl, flat, late) {
+  function fillTemplate(tpl, flat, late, nameOv) {
     const dues = Number(db.settings.monthlyDues) || 0;
     const map = {
-      '{sakin}': contactOf(flat).name || 'komşumuz', '{daire}': flat.no, '{apartman}': db.settings.apartmentName || 'Apartman',
+      '{sakin}': (nameOv !== undefined ? nameOv : contactOf(flat).name) || 'komşumuz', '{daire}': flat.no, '{apartman}': db.settings.apartmentName || 'Apartman',
       '{dönem}': periodsLabel(late), '{tutar}': money(late.length * dues),
     };
     return String(tpl).replace(/\{(sakin|daire|apartman|dönem|tutar)\}/g, (m) => map[m]);
