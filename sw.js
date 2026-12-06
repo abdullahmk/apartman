@@ -1,5 +1,5 @@
 /* Çevrimdışı çalışma: uygulama dosyaları önbelleğe alınır */
-const CACHE = 'apt-v45';
+const CACHE = 'apt-v47';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'store.js', 'drive.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

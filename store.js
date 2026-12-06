@@ -254,6 +254,7 @@
   const shareFlats = (t) => flats().filter((f) => !f.noDues && (t.share.exempt || []).indexOf(f.id) < 0);
   const sharePayments = (t, flatId) => db.tx.filter((x) => !x.del && x.type === 'gelir' && x.category === 'Katkı payı' && x.taskId === t.id && x.flatId === flatId);
   const sharePaid = (t, flatId) => sharePayments(t, flatId).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+  const shareDate = (t) => (t.status === 'done' && t.doneAt ? t.doneAt : (t.share.due || isoDate(clock.today())));
   const shareOverdue = (t) => !t.share.due || isoDate(clock.today()) > t.share.due;
   function shareState(t, f) {
     const amount = Number(t.share.amount) || 0, paid = sharePaid(t, f.id), rest = Math.max(0, amount - paid);
@@ -269,7 +270,7 @@
     const out = [];
     shareTasks().forEach((t) => shareFlats(t).forEach((f) => {
       const st = shareState(t, f);
-      if (st.rest > 0 && st.overdue) out.push({ task: t, flat: f, rest: st.rest, amount: st.amount, paid: st.paid, h: residentForDate(f, t.share.due || isoDate(clock.today())) });
+      if (st.rest > 0 && st.overdue) out.push({ task: t, flat: f, rest: st.rest, amount: st.amount, paid: st.paid, h: residentForDate(f, shareDate(t)) });
     }));
     return out;
   }
@@ -408,7 +409,7 @@
     revision, clock, uid, pad, ymOf, isoDate, curYm, addMonths, monthsBetween, monthName, monthShort, monthLabel, MONTHS, MONTHS_SHORT,
     money, parseAmount, DEFAULT_TEMPLATE,
     get, meta, setMeta, markSynced, onChange, serialize, merge, replaceData, backupLocal, normalize,
-    residentFor, residentForDate, shareTasks, shareFlats, sharePayments, sharePaid, shareState, shareSummary, shareDebts, updateSettings, setup, addFlat, updateFlat, removeFlat, flats, flatById,
+    residentFor, residentForDate, shareTasks, shareDate, shareFlats, sharePayments, sharePaid, shareState, shareSummary, shareDebts, updateSettings, setup, addFlat, updateFlat, removeFlat, flats, flatById,
     addTx, updateTx, removeTx, txs, addTask, updateTask, removeTask, tasks, taskById,
     dueDate, isOverdue, paidSet, flatStart, flatLate, debtors, monthSummary, balance, lastMonths, yearMonths, categoryTotals,
     periodsLabel, contactOf, fillTemplate, normalizePhone, waUrl, sentKey, sentFor, logSent,

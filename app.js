@@ -23,7 +23,7 @@
     more: 'M5 12h.01M12 12h.01M19 12h.01',
   };
   const svg = (d, s) => '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
-  const NAV = [['ozet', 'Genel Bakış'], ['daireler', 'Daireler'], ['kasa', 'Gelir – Gider'], ['isler', 'İşler'], ['aidat', 'Aidat / Borç Takibi'], ['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']];
+  const NAV = [['ozet', 'Genel'], ['daireler', 'Daireler'], ['kasa', 'Gelir – Gider'], ['isler', 'İşler'], ['aidat', 'Aidat / Borç'], ['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']];
   const BOTTOM = [['ozet', 'Özet'], ['daireler', 'Daireler'], ['kasa', 'Kasa'], ['aidat', 'Aidat']];
 
   const GELIR_CATS = ['Aidat', 'Diğer'];
@@ -182,7 +182,7 @@
       '<button class="bb-item' + (moreActive ? ' active' : '') + '" data-act="more">' + svg(ICON.more, 22) + '<span>Daha fazla</span></button>';
   }
 
-  /* ---------- Genel Bakış ---------- */
+  /* ---------- Genel ---------- */
   function viewOzet() {
     const st = S.get().settings, cur = S.curYm(), ms = S.monthSummary(cur), deb = S.debtors();
     const debt = deb.reduce((a, d) => a + d.amount, 0);
@@ -198,7 +198,7 @@
       ['Geciken aidat', money(debt), deb.length + ' daire borçlu', deb.length ? 'warn' : 'ok'],
     ];
     const moves = S.txs().slice(0, 5);
-    return head('Genel Bakış', esc(S.monthLabel(cur)) + ' · ' + S.flats().length + ' daire', '<button class="btn primary" data-act="tx-new">+ Yeni kayıt</button>') + banner +
+    return head('Genel', esc(S.monthLabel(cur)) + ' · ' + S.flats().length + ' daire', '<button class="btn primary" data-act="tx-new">+ Yeni kayıt</button>') + banner +
       '<section class="kpis">' + kp.map((k) => '<div class="kpi"><div class="k-l">' + k[0] + '</div><div class="k-v">' + k[1] + '</div><div class="k-s ' + k[3] + '">' + esc(k[2]) + '</div></div>').join('') + '</section>' +
       '<section class="cols"><div class="card grow2"><div class="card-h"><b>Gelir ve gider · son 6 ay</b><span class="legend"><i class="lg in"></i>Gelir<i class="lg out"></i>Gider</span></div>' +
       '<div class="bars">' + months.map((m) => '<div class="barcol"><div class="bar in" title="Gelir ' + money(m.gelir) + '" style="height:' + Math.max(m.gelir ? 2 : 0, Math.round(m.gelir / max * 100)) + '%"></div><div class="bar out" title="Gider ' + money(m.gider) + '" style="height:' + Math.max(m.gider ? 2 : 0, Math.round(m.gider / max * 100)) + '%"></div></div>').join('') + '</div>' +
@@ -457,7 +457,7 @@
       '<div data-sec="sharef"' + (sh ? '' : ' hidden') + '>' + prog +
       '<div class="two"><label class="f">Daire başı tutar (₺)<input name="shareAmount" inputmode="decimal" value="' + (sh && sh.amount > 0 ? esc(String(sh.amount).replace('.', ',')) : '') + '" placeholder="₺"></label><label class="f">Son ödeme tarihi<input type="date" name="shareDue" value="' + esc((sh && sh.due) || '') + '"></label></div>' +
       '<details class="exempt"><summary>Kapsam dışı daireler' + (ex.length ? ' (' + ex.length + ')' : '') + '</summary><div class="exgrid">' + flats.map((f) => '<label class="chk"><input type="checkbox" name="exempt" value="' + f.id + '"' + (ex.indexOf(f.id) >= 0 ? ' checked' : '') + '> Daire ' + esc(f.no) + (who(f) ? ' · ' + esc(who(f)) : '') + '</label>').join('') + '</div></details>' +
-      '<p class="muted">Tutar her daire için eşittir. Aidat takibi dışındaki daireler otomatik kapsam dışıdır.' + (sh ? ' · ' + S.shareSummary(t).n + ' daire × ' + money(sh.amount) + ' = ' + money(S.shareSummary(t).target) : '') + '</p></div></div>';
+      '<p class="muted">Tutar her daire için eşittir. Aidat takibi dışındaki daireler otomatik kapsam dışıdır. Önceki sakin ayrımı için iş tamamlandıysa tamamlanma tarihi, değilse son ödeme tarihi esas alınır.' + (sh ? ' · ' + S.shareSummary(t).n + ' daire × ' + money(sh.amount) + ' = ' + money(S.shareSummary(t).target) : '') + '</p></div></div>';
   }
   function taskForm(t) {
     const isNew = !t.id;
@@ -466,7 +466,8 @@
       '<label class="f">Başlık<input name="title" required value="' + esc(t.title || '') + '" placeholder="Örn. Asansör yıllık bakımı"></label>' +
       '<label class="f">Not<textarea name="note" rows="3">' + esc(t.note || '') + '</textarea></label>' +
       '<div class="two"><label class="f">Öncelik<select name="priority">' + Object.keys(PRIO).map((k) => '<option value="' + k + '"' + ((t.priority || 'normal') === k ? ' selected' : '') + '>' + PRIO[k][0] + '</option>').join('') + '</select></label>' +
-      '<label class="f">Durum<select name="status">' + Object.keys(STAT).map((k) => '<option value="' + k + '"' + ((t.status || 'open') === k ? ' selected' : '') + '>' + STAT[k] + '</option>').join('') + '</select></label></div>' +
+      '<label class="f">Durum<select name="status" data-change="task-status">' + Object.keys(STAT).map((k) => '<option value="' + k + '"' + ((t.status || 'open') === k ? ' selected' : '') + '>' + STAT[k] + '</option>').join('') + '</select></label></div>' +
+      '<label class="f" data-sec="doneat"' + ((t.status || 'open') === 'done' ? '' : ' hidden') + '>Tamamlanma tarihi<input type="date" name="doneAt" value="' + esc(t.doneAt || todayIso()) + '"></label>' +
       '<div class="two"><label class="f">Son tarih (isteğe bağlı)<input type="date" name="due" value="' + esc(t.due || '') + '"></label>' +
       '<label class="f">Tahmini tutar (isteğe bağlı)<input name="estimate" inputmode="decimal" value="' + (t.estimate > 0 ? esc(String(t.estimate).replace('.', ',')) : '') + '" placeholder="₺"></label></div>' +
       shareFormPart(t) +
@@ -483,7 +484,7 @@
   }
   function taskExpForm(t) {
     return '<form data-form="taskexp" data-id="' + t.id + '"><h2>Gider olarak kaydedilsin mi?</h2><p class="muted">“' + esc(t.title) + '” tamamlandı. Giderini Gelir – Gider\'e ekleyebilirsiniz.</p>' +
-      '<div class="two"><label class="f">Tarih<input type="date" name="date" required value="' + todayIso() + '"></label><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required value="' + esc(String(t.estimate).replace('.', ',')) + '"></label></div>' +
+      '<div class="two"><label class="f">Tarih<input type="date" name="date" required value="' + esc(t.doneAt || todayIso()) + '"></label><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required value="' + esc(String(t.estimate).replace('.', ',')) + '"></label></div>' +
       '<label class="f">Kategori<select name="category">' + GIDER_CATS.map((c) => '<option' + (c === 'Bakım – Onarım' ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' +
       '<label class="f">Açıklama<input name="description" value="' + esc(t.title) + '"></label>' +
       '<div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="task-exp-skip" data-id="' + t.id + '">Hayır, kaydetme</button><button class="btn primary">Gider olarak kaydet</button></div></form>';
@@ -510,7 +511,7 @@
         if (S.shareFlats(t).indexOf(f) < 0) return '<td class="na">·</td>';
         const st = S.shareState(t, f);
         if (st.overdue) restSum += st.rest;
-        const pr = (st.state === 'due' || st.state === 'part') ? S.residentForDate(f, t.share.due || S.isoDate(S.clock.today())) : null;
+        const pr = (st.state === 'due' || st.state === 'part') ? S.residentForDate(f, S.shareDate(t)) : null;
         const lab = st.state === 'ok' ? 'Öd.' : st.state === 'part' ? money(st.paid) + ' / ' + money(st.amount) + '<small>kısmi</small>' : st.state === 'due' ? 'Borç' : '–';
         return '<td><button class="cell ' + (st.state === 'ok' ? 'ok' : st.state === 'part' ? 'part' : st.state === 'due' ? 'due' : 'fut') + (pr ? ' prev' : '') + '" data-act="share-pay" data-task="' + t.id + '" data-flat="' + f.id + '"' + (pr ? ' title="' + prevTag(pr) + ': ' + esc(pr.name || 'isimsiz') + '"' : '') + ' aria-label="Daire ' + esc(f.no) + ' ' + esc(t.title) + '">' + lab + '</button></td>';
       }).join('');
@@ -522,14 +523,17 @@
       : '<section class="card"><div class="toolbar"><input type="search" id="borc-q" aria-label="Ara" placeholder="Daire no veya isim ara" value="' + esc(ui.borcSearch || '') + '"></div><div class="scroll"><table class="matrix"><thead><tr><th scope="col">Daire · Sakin</th>' +
         tasks.map((t) => '<th scope="col" class="shth"><button type="button" class="skname" data-act="task-open" data-id="' + t.id + '">' + esc(t.title) + '</button><small>' + money(t.share.amount) + (t.share.due ? ' · son ' + fmtDate(t.share.due) : '') + '</small></th>').join('') + '<th scope="col">Borç</th></tr></thead><tbody id="borc-body">' + buildRows() + '</tbody></table></div>' +
         '<div class="legend2"><span><b class="ok">Öd.</b> ödendi</span><span><b class="part">₺ / ₺</b> kısmi ödeme</span><span><b class="due">Borç</b> vadesi geçmiş</span><span><b>–</b> vadesi gelmedi</span><span><b>·</b> kapsam dışı</span></div></section>';
-    return head('Aidat / Borç Takibi', 'Aidat ve işlere bağlı katkı payları · hücreye dokunarak ödeme girin') + tabsHtml('borc') +
-      '<section class="kpis three">' + kp.map((k) => '<div class="kpi"><div class="k-l">' + k[0] + '</div><div class="k-v">' + k[1] + '</div><div class="k-s ' + k[3] + '">' + esc(k[2]) + '</div></div>').join('') + '</section>' + body;
+    const prevS = sd.filter((d) => d.h), prevSum = prevS.reduce((a, d) => a + d.rest, 0);
+    const prevBox = prevS.length ? '<section class="prevbox"><h3><span>Önceki sakin / ev sahibinden kalan katkı payı borçları</span><b>' + money(prevSum) + '</b></h3>' + prevS.map((d) => '<div class="prow"><span class="no">' + esc(d.flat.no) + '</span><span class="who"><b>' + esc(d.h.name || 'İsimsiz') + '</b> <span class="ptg">' + prevTag(d.h) + '</span><small>Daire ' + esc(d.flat.no) + (who(d.flat) ? ' · şimdiki: ' + esc(who(d.flat)) : '') + ' · ' + esc(d.task.title) + (d.paid > 0 ? ' · ödenen ' + money(d.paid) : '') + '</small></span><span class="amt warn">' + money(d.rest) + '</span><button type="button" class="btn primary" data-act="share-pay" data-task="' + d.task.id + '" data-flat="' + d.flat.id + '">Ödeme gir</button></div>').join('') + '</section>' : '';
+    return head('Aidat / Borç', 'Aidat ve işlere bağlı katkı payları · hücreye dokunarak ödeme girin') + tabsHtml('borc') +
+      '<section class="kpis three">' + kp.map((k) => '<div class="kpi"><div class="k-l">' + k[0] + '</div><div class="k-v">' + k[1] + '</div><div class="k-s ' + k[3] + '">' + esc(k[2]) + '</div></div>').join('') + '</section>' + prevBox + body;
   }
   function shareForm(flatId, taskId) {
     const f = S.flatById(flatId), t = S.taskById(taskId);
     if (!f || !t || !t.share) return '<p class="muted">Kayıt bulunamadı.</p>';
     const st = S.shareState(t, f), pays = S.sharePayments(t, f.id).sort((a, b) => (a.date < b.date ? -1 : 1));
-    return '<form data-form="sharepay" data-flat="' + f.id + '" data-task="' + t.id + '"><h2>Daire ' + esc(f.no) + ' · ' + esc(t.title) + '</h2><p class="sub">' + (who(f) ? esc(who(f)) + ' · ' : '') + 'Katkı payı ' + money(st.amount) + (t.share.due ? ' · son ödeme ' + fmtDate(t.share.due) : '') + '</p>' +
+    const pr = S.residentForDate(f, S.shareDate(t));
+    return '<form data-form="sharepay" data-flat="' + f.id + '" data-task="' + t.id + '"><h2>Daire ' + esc(f.no) + ' · ' + esc(t.title) + '</h2><p class="sub">' + (pr ? '<b>' + prevTag(pr) + ': ' + esc(pr.name || 'isimsiz') + '</b>' + (who(f) ? ' · şimdiki sakin: ' + esc(who(f)) : '') : (who(f) ? esc(who(f)) : '')) + ' · Katkı payı ' + money(st.amount) + (t.share.due ? ' · son ödeme ' + fmtDate(t.share.due) : '') + '</p>' +
       (st.rest <= 0 ? '<div class="debtbox ok"><span>Tamamı ödenmiş</span><b>' + money(st.paid) + '</b></div>' : '<div class="debtbox"><span>Kalan' + (st.paid > 0 ? ' · ödenen ' + money(st.paid) : '') + '</span><b>' + money(st.rest) + '</b></div>') +
       (pays.length ? '<div class="histbox"><b>Yapılan ödemeler</b>' + pays.map((x) => '<div class="histrow"><div class="histline"><b>' + money(x.amount) + '</b><span>' + esc(fmtDate(x.date)) + '</span><button type="button" class="histdel" data-act="share-del" data-id="' + x.id + '" data-flat="' + f.id + '" data-task="' + t.id + '">Sil</button></div></div>').join('') + '</div>' : '') +
       '<div class="two"><label class="f">Ödeme tarihi<input type="date" name="date" required value="' + todayIso() + '"></label><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required value="' + (st.rest > 0 ? esc(String(st.rest).replace('.', ',')) : '') + '"></label></div>' +
@@ -582,7 +586,7 @@
     }).join('') || '<tr><td colspan="13" class="empty">Eşleşen daire yok.</td></tr>';
     const rows = buildRows();
     aidatRows = buildRows;
-    return head('Aidat / Borç Takibi · ' + y, 'Aylık aidat: ' + money(dues) + ' · hücreye dokunarak ödeme girin', '<select aria-label="Yıl" data-change="aidat-year">' + opts(yearsList().map((v) => [v, v]), y) + '</select>') +
+    return head('Aidat / Borç · ' + y, 'Aylık aidat: ' + money(dues) + ' · hücreye dokunarak ödeme girin', '<select aria-label="Yıl" data-change="aidat-year">' + opts(yearsList().map((v) => [v, v]), y) + '</select>') +
       tabsHtml('aidat') +
       '<section class="kpis three">' + kp.map((k) => '<div class="kpi"><div class="k-l">' + k[0] + '</div><div class="k-v">' + k[1] + '</div><div class="k-s ' + k[3] + '">' + esc(k[2]) + '</div></div>').join('') + '</section>' +
       (prevD.length ? '<section class="prevbox"><h3><span>Önceki sakin / ev sahibinden kalan borçlar</span><b>' + money(prevSum) + '</b></h3>' + prevD.map((r) => '<div class="prow"><span class="no">' + esc(r.flat.no) + '</span><span class="who"><b>' + esc(r.ct.name || 'İsimsiz') + '</b> <span class="ptg">' + prevTag(r.h) + '</span><small>Daire ' + esc(r.flat.no) + (who(r.flat) ? ' · şimdiki: ' + esc(who(r.flat)) : '') + ' · ' + esc(S.periodsLabel(r.late)) + ' · ' + r.late.length + ' ay</small></span><span class="amt warn">' + money(r.amount) + '</span><button type="button" class="btn primary" data-act="pay-open" data-flat="' + r.flat.id + '" data-period="' + r.late[0] + '">Ödeme gir</button></div>').join('') + '</section>' : '') +
@@ -877,7 +881,7 @@
       if (shareOn && !(shAmount > 0)) return toast('Katkı payı tutarını yazın.');
       data.share = shareOn ? { on: true, amount: shAmount, due: fd.get('shareDue') || '', exempt: fd.getAll('exempt') } : (old && old.share ? Object.assign({}, old.share, { on: false }) : null);
       const becameDone = status === 'done' && (!old || old.status !== 'done');
-      if (status === 'done') data.doneAt = becameDone ? todayIso() : (old && old.doneAt) || todayIso(); else data.doneAt = '';
+      if (status === 'done') data.doneAt = fd.get('doneAt') || (becameDone ? todayIso() : (old && old.doneAt) || todayIso()); else data.doneAt = '';
       let saved;
       if (old) saved = S.updateTask(id, data); else saved = S.addTask(data);
       closeModal(); render();
@@ -955,7 +959,7 @@
     const url = location.href.split('#')[0];
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Apartman Yonetimi//TR', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:aidat-hatirlatma@apartman-yonetimi', 'DTSTAMP:' + stamp,
       'DTSTART:' + ds + 'T100000', 'DTEND:' + ds + 'T103000', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=' + day, 'SUMMARY:Aidat kontrolü',
-      'DESCRIPTION:Apartman Yönetimi uygulamasını açıp Aidat / Borç Takibi bölümüne bakın. ' + url, 'BEGIN:VALARM', 'TRIGGER:PT0S', 'ACTION:DISPLAY', 'DESCRIPTION:Aidat kontrolü', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      'DESCRIPTION:Apartman Yönetimi uygulamasını açıp Aidat / Borç bölümüne bakın. ' + url, 'BEGIN:VALARM', 'TRIGGER:PT0S', 'ACTION:DISPLAY', 'DESCRIPTION:Aidat kontrolü', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   }
   async function acctSwitch() {
     try {
@@ -1048,6 +1052,7 @@
     'rep-img'() { ui.repMenu = false; render(); setTimeout(saveReportImage, 30); },
   };
   const CHANGES = {
+    'task-status'(el) { const x = el.closest('form').querySelector('[data-sec=doneat]'); if (x) x.hidden = el.value !== 'done'; },
     'share-toggle'(el) { const x = el.closest('form').querySelector('[data-sec=sharef]'); if (x) x.hidden = !el.checked; },
     'move-role'(el) {
       const v = el.value, form = el.closest('form');

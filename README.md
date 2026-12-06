@@ -4,7 +4,7 @@ Telefonda (iPhone/Android) ve bilgisayarda (Windows/Mac) tarayıcıdan açılan,
 gelir-gider, aidat ve sakin takip uygulaması. Veriler sizin Google Drive hesabınızdaki uygulamaya özel
 gizli klasörde tutulur; başka kimse göremez, Drive'daki diğer dosyalarınıza erişilmez.
 
-Bölümler: Genel Bakış, Daireler, Gelir – Gider, İşler, Aidat / Borç Takibi (katkı payları dahil),
+Bölümler: Genel, Daireler, Gelir – Gider, İşler, Aidat / Borç (katkı payları dahil),
 Raporlar (PDF / yazdır / Excel), Ayarlar (tema, Google Drive, hatırlatma, yönetimi devretme).
 
 ## 1) Siteye yükleme (GitHub Pages, ücretsiz)
