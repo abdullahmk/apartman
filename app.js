@@ -233,7 +233,9 @@
       return '<button class="lrow flatrow" data-act="flat-open" data-id="' + f.id + '"><span class="no">' + esc(f.no) + '</span>' + (f.name ? '<span class="who"><b>' + esc(f.name) + '</b><small>' + esc(f.role) + ' · ' + esc(f.phone || 'telefon yok') + '</small>' + prevResLine(f) + '</span>' : '<span class="who"><b>' + esc(f.ownerName || 'Sakin bilgisi yok') + '</b><small>Daire boş' + (f.ownerName || f.ownerPhone ? ' · Ev sahibi · ' + esc(f.ownerPhone || 'telefon yok') : '') + '</small>' + prevResLine(f) + '</span>') + chip + '</button>';
     }).join('');
   }
-  const prevResLine = (f) => { const h = f.history || []; return h.length ? '<small class="prevres">Önceki sakin: ' + esc(h[h.length - 1].name || 'isimsiz') + (h[h.length - 1].to ? ' (' + esc(fmtDate(h[h.length - 1].to)) + ' tarihine kadar)' : '') + (h.length > 1 ? ' · +' + (h.length - 1) + ' kişi daha' : '') + '</small>' : ''; };
+  const prevKind = (h) => (h && h.role === 'Kiracı' ? 'kiracı' : h && h.role === 'Ev sahibi' ? 'ev sahibi' : 'sakin');
+  const prevTag = (h) => 'Önceki ' + prevKind(h);
+  const prevResLine = (f) => { const h = f.history || []; return h.length ? '<small class="prevres">' + prevTag(h[h.length - 1]) + ': ' + esc(h[h.length - 1].name || 'isimsiz') + (h[h.length - 1].to ? ' (' + esc(fmtDate(h[h.length - 1].to)) + ' tarihine kadar)' : '') + (h.length > 1 ? ' · +' + (h.length - 1) + ' kişi daha' : '') + '</small>' : ''; };
   function viewDaireler() {
     const all = S.flats();
     const ow = all.filter((f) => f.role === 'Ev sahibi').length;
@@ -258,15 +260,16 @@
       '<a class="btn ghost" href="#/raporlar" data-act="flat-statement" data-id="' + f.id + '">Hesap ekstresi</a><button type="button" class="btn ghost" data-act="flat-open" data-id="' + f.id + '">Düzenle</button></div></div>';
   }
   function moveForm(f) {
-    const today = S.isoDate(S.clock.today());
+    const today = S.isoDate(S.clock.today()), has = !!(f.name || f.phone);
     const fld = (label, name, val, extra) => '<label class="f">' + label + '<input name="' + name + '" value="' + esc(val || '') + '" ' + (extra || '') + '></label>';
     return '<form data-form="flatmove" data-id="' + f.id + '"><h2>Daire ' + esc(f.no) + ' · Sakin değişti</h2>' +
-      '<p class="muted">' + (f.name || f.phone ? 'Şu anki sakin (' + esc(f.name || 'isimsiz') + ') geçmişe kaydedilir.' : 'Daire şu an boş.') + ' Aidat ödemeleri ve borçlar daireye bağlı olduğu için olduğu gibi kalır.</p>' +
-      '<div class="two"><label class="f">Eski sakinin çıkış tarihi<input type="date" name="to" required value="' + today + '"></label><label class="f">Yeni sakinin giriş tarihi<input type="date" name="moveIn" value="' + today + '"></label></div>' +
-      (f.name || f.phone ? '' : '<div class="histbox"><b>Daire boştu · önceki ev sahibi</b><p class="muted">Bu kişi geçmişe kaydedilir. Bilmiyorsanız boş bırakın; yine de bu tarihten önceki borçlar “Önceki ev sahibi”ne ait görünür.</p><div class="two">' + fld('Önceki ev sahibi', 'prevName', f.ownerName) + fld('Telefon', 'prevPhone', f.ownerPhone, 'type="tel" inputmode="tel"') + '</div></div>') +
-      fld('Yeni sakin adı soyadı', 'name', '', 'required') +
-      '<div class="two"><label class="f">Statü<select name="role"><option>Ev sahibi</option><option>Kiracı</option></select></label>' + fld('Telefon', 'phone', '', 'type="tel" inputmode="tel"') + '</div>' +
-      '<p class="muted">Statü “Ev sahibi” seçilirse yeni sakin aynı zamanda dairenin ev sahibi olarak da kaydedilir.</p>' +
+      '<p class="muted">' + (has ? 'Şu anki sakin (' + esc(f.name || 'isimsiz') + ') geçmişe kaydedilir.' : 'Daire şu an boş.') + ' Aidat ödemeleri ve borçlar daireye bağlı olduğu için olduğu gibi kalır.</p>' +
+      '<div class="two"><label class="f">Eski sakinin çıkış tarihi<input type="date" name="to" required value="' + today + '"></label><label class="f" data-sec="new">Yeni sakinin giriş tarihi<input type="date" name="moveIn" value="' + today + '"></label></div>' +
+      (has ? '' : '<div class="histbox"><b>Daire boştu · önceki ev sahibi</b><p class="muted">Bu kişi geçmişe kaydedilir. Bilmiyorsanız boş bırakın; yine de bu tarihten önceki borçlar “Önceki ev sahibi”ne ait görünür.</p><div class="two">' + fld('Önceki ev sahibi', 'prevName', f.ownerName) + fld('Telefon', 'prevPhone', f.ownerPhone, 'type="tel" inputmode="tel"') + '</div></div>') +
+      '<label class="f">Yeni durum<select name="role" data-change="move-role"><option>Ev sahibi</option><option>Kiracı</option>' + (has ? '<option>Ev boş</option>' : '') + '</select></label>' +
+      '<div data-sec="new">' + fld('Yeni sakin adı soyadı', 'name', '') + fld('Telefon', 'phone', '', 'type="tel" inputmode="tel"') + '</div>' +
+      '<div class="two" data-sec="own" hidden>' + fld('Ev sahibi adı soyadı', 'ownerName', has ? f.ownerName : '') + fld('Ev sahibi telefonu', 'ownerPhone', has ? f.ownerPhone : '', 'type="tel" inputmode="tel"') + '</div>' +
+      '<p class="muted" data-sec="newnote">Durum “Ev sahibi” seçilirse yeni sakin aynı zamanda dairenin ev sahibi olarak kaydedilir. Ev boşaldıysa “Ev boş” seçin.</p>' +
       '<div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="flat-open" data-id="' + f.id + '">Vazgeç</button><button class="btn primary">Değişikliği kaydet</button></div></form>';
   }
   function histAddForm(f) {
@@ -468,7 +471,9 @@
       '<div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="task-exp-skip" data-id="' + t.id + '">Hayır, kaydetme</button><button class="btn primary">Gider olarak kaydet</button></div></form>';
   }
   let aidatRows = null;
+  let prevFlatIds = {};
   const aidatMatch = (f) => {
+    if (ui.aidatPrevOnly && !prevFlatIds[f.id]) return false;
     const q = (ui.aidatSearch || '').trim().toLowerCase();
     if (!q) return true;
     return (flatText(f) + ' ' + (f.name ? (f.phone || '') : (f.ownerPhone || ''))).toLowerCase().indexOf(q) >= 0;
@@ -484,7 +489,11 @@
     let yearTotal = 0;
     S.txs().forEach((t) => { if (t.type === 'gelir' && t.category === 'Aidat' && t.period && t.period.startsWith(String(y))) yearTotal += Number(t.amount); });
     const rate = ms.expected ? Math.round(ms.paid / ms.expected * 100) : 0;
+    const prevD = mesajRows().filter((r) => r.prev), prevAmt = {};
+    prevFlatIds = {}; prevD.forEach((r) => { prevFlatIds[r.flat.id] = 1; prevAmt[r.flat.id] = (prevAmt[r.flat.id] || 0) + r.amount; });
+    const prevSum = prevD.reduce((a, r) => a + r.amount, 0);
     const kp = [['Bu ay tahsilat oranı', '%' + rate, ms.paid + ' / ' + ms.expected + ' daire ödedi', 'ok'], ['Gecikmiş toplam borç', money(debt), deb.length + ' daire', deb.length ? 'warn' : 'ok'], [y + ' yılı tahsil edilen aidat', money(yearTotal), 'Aylık aidat ' + money(dues), 'muted']];
+    if (prevD.length) kp.splice(2, 0, ['Önceki sakinlerden kalan', money(prevSum), Object.keys(prevFlatIds).length + ' daire · ' + prevD.length + ' kişi', 'warn']);
     const buildRows = () => !flats.length ? '<tr><td colspan="13" class="empty">Önce Daireler bölümünden daire ekleyin.</td></tr>' : flats.filter(aidatMatch).map((f) => {
       const start = S.flatStart(f);
       const cells = months.map((p) => {
@@ -495,20 +504,21 @@
         }
         if (S.isOverdue(p)) {
           const pr = S.residentFor(f, p);
-          return '<td><button class="cell due' + (pr ? ' prev' : '') + '" data-act="pay-open" data-flat="' + f.id + '" data-period="' + p + '"' + (pr ? ' title="Önceki sakin: ' + esc(pr.name || 'isimsiz') + '"' : '') + ' aria-label="Daire ' + esc(f.no) + ' ' + S.monthLabel(p) + (pr ? ' borç, önceki sakin ' + esc(pr.name || '') : ' borç') + '">Borç</button></td>';
+          return '<td><button class="cell due' + (pr ? ' prev' : '') + '" data-act="pay-open" data-flat="' + f.id + '" data-period="' + p + '"' + (pr ? ' title="' + prevTag(pr) + ': ' + esc(pr.name || 'isimsiz') + '"' : '') + ' aria-label="Daire ' + esc(f.no) + ' ' + S.monthLabel(p) + (pr ? ' borç, ' + prevTag(pr).toLowerCase() + ' ' + esc(pr.name || '') : ' borç') + '">Borç</button></td>';
         }
         return '<td><button class="cell fut" data-act="pay-open" data-flat="' + f.id + '" data-period="' + p + '" aria-label="Daire ' + esc(f.no) + ' ' + S.monthLabel(p) + ' henüz vadesi gelmedi">–</button></td>';
       }).join('');
       const late = S.flatLate(f, paid), prevN = late.filter((p) => S.residentFor(f, p)).length, curN = late.length - prevN;
       const pg = []; late.forEach((p) => { const r = S.residentFor(f, p); if (!r) return; let g = pg.find((x) => x.r === r); if (!g) pg.push(g = { r, n: 0 }); g.n++; });
-      const split = prevN ? '<small class="split">' + pg.map((g) => esc(g.r.name || 'Önceki sakin') + ': ' + g.n + ' ay (' + money(g.n * dues) + ')').join(' · ') + (curN ? ' · ' + esc(who(f) || 'Şimdiki') + ': ' + curN + ' ay (' + money(curN * dues) + ')' : '') + '</small>' : '';
-      return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + (who(f) ? '<button type="button" class="skname" data-act="flat-info" data-id="' + f.id + '">' + esc(who(f)) + '</button>' : '—') + split + '</th>' + cells + '</tr>';
+      const split = prevN ? '<small class="split">' + pg.map((g) => esc(g.r.name || 'Önceki sakin') + ' (' + prevKind(g.r) + '): ' + g.n + ' ay (' + money(g.n * dues) + ')').join(' · ') + (curN ? ' · ' + esc(who(f) || 'Şimdiki') + ': ' + curN + ' ay (' + money(curN * dues) + ')' : '') + '</small>' : '';
+      return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + (who(f) ? '<button type="button" class="skname" data-act="flat-info" data-id="' + f.id + '">' + esc(who(f)) + '</button>' : '—') + (prevAmt[f.id] ? ' <span class="ptg">Önceki borç ' + money(prevAmt[f.id]) + '</span>' : '') + split + '</th>' + cells + '</tr>';
     }).join('') || '<tr><td colspan="13" class="empty">Eşleşen daire yok.</td></tr>';
     const rows = buildRows();
     aidatRows = buildRows;
     return head('Aidat Takibi · ' + y, 'Aylık aidat: ' + money(dues) + ' · hücreye dokunarak ödeme girin', '<select aria-label="Yıl" data-change="aidat-year">' + opts(yearsList().map((v) => [v, v]), y) + '</select>') +
       '<section class="kpis three">' + kp.map((k) => '<div class="kpi"><div class="k-l">' + k[0] + '</div><div class="k-v">' + k[1] + '</div><div class="k-s ' + k[3] + '">' + esc(k[2]) + '</div></div>').join('') + '</section>' +
-      '<section class="card"><div class="toolbar"><input type="search" id="aidat-q" aria-label="Ara" placeholder="Daire no veya isim ara" value="' + esc(ui.aidatSearch || '') + '"></div><div class="scroll"><table class="matrix"><thead><tr><th scope="col">Daire · Sakin</th>' + months.map((p) => '<th scope="col" class="' + (p === S.curYm() ? 'curm' : '') + '">' + S.monthShort(p) + '</th>').join('') + '</tr></thead><tbody id="aidat-body">' +
+      (prevD.length ? '<section class="prevbox"><h3><span>Önceki sakin / ev sahibinden kalan borçlar</span><b>' + money(prevSum) + '</b></h3>' + prevD.map((r) => '<div class="prow"><span class="no">' + esc(r.flat.no) + '</span><span class="who"><b>' + esc(r.ct.name || 'İsimsiz') + '</b> <span class="ptg">' + prevTag(r.h) + '</span><small>Daire ' + esc(r.flat.no) + (who(r.flat) ? ' · şimdiki: ' + esc(who(r.flat)) : '') + ' · ' + esc(S.periodsLabel(r.late)) + ' · ' + r.late.length + ' ay</small></span><span class="amt warn">' + money(r.amount) + '</span><button type="button" class="btn primary" data-act="pay-open" data-flat="' + r.flat.id + '" data-period="' + r.late[0] + '">Ödeme gir</button><button type="button" class="btn ghost" data-act="prev-msg" data-q="' + esc(r.ct.name || r.flat.no) + '">Mesaj</button></div>').join('') + '</section>' : '') +
+      '<section class="card"><div class="toolbar"><input type="search" id="aidat-q" aria-label="Ara" placeholder="Daire no veya isim ara" value="' + esc(ui.aidatSearch || '') + '">' + (prevD.length ? '<button type="button" class="btn ghost prevonly' + (ui.aidatPrevOnly ? ' on' : '') + '" data-act="aidat-prevonly">⚑ Sadece önceki sakin borcu olanlar (' + Object.keys(prevFlatIds).length + ')</button>' : '') + '</div><div class="scroll"><table class="matrix"><thead><tr><th scope="col">Daire · Sakin</th>' + months.map((p) => '<th scope="col" class="' + (p === S.curYm() ? 'curm' : '') + '">' + S.monthShort(p) + '</th>').join('') + '</tr></thead><tbody id="aidat-body">' +
       (rows || '<tr><td colspan="13" class="empty">Önce Daireler bölümünden daire ekleyin.</td></tr>') + '</tbody></table></div>' +
       '<div class="legend2"><span><b class="ok">Öd.</b> ödendi</span><span><b class="due">Borç</b> vadesi geçmiş</span>' + (S.flats().some((f) => (f.history || []).length) ? '<span><b class="due prev">Borç</b> önceki sakinden kalan</span>' : '') + '<span><b>–</b> vadesi gelmedi</span><span><b>·</b> takip dışı</span></div></section>';
   }
@@ -535,7 +545,7 @@
       d.late.forEach((p) => { const r = S.residentFor(f, p), g = r ? 'h' + hist.indexOf(r) : 'cur'; (groups[g] = groups[g] || []).push(p); });
       Object.keys(groups).sort((x, y) => (x === 'cur') - (y === 'cur') || x.localeCompare(y)).forEach((g) => {
         const late = groups[g], row = { flat: f, late, amount: late.length * dues, grp: g, prev: g !== 'cur' };
-        if (g === 'cur') row.ct = S.contactOf(f); else { const h = hist[Number(g.slice(1))] || {}; row.ct = { name: h.name || '', phone: h.phone || '', owner: false }; }
+        if (g === 'cur') row.ct = S.contactOf(f); else { const h = hist[Number(g.slice(1))] || {}; row.ct = { name: h.name || '', phone: h.phone || '', owner: false }; row.h = h; }
         out.push(row);
       });
     });
@@ -553,7 +563,7 @@
       const ct = d.ct;
       const url = S.waUrl(ct.phone, S.fillTemplate(st.template, d.flat, d.late, ct.name));
       const btn = url ? '<a class="btn primary" data-act="wa" data-id="' + d.flat.id + '" data-grp="' + d.grp + '" href="' + esc(url) + '" target="_blank" rel="noopener">WhatsApp\'ta aç</a>' : '<button class="btn ghost" disabled>Telefon yok</button>';
-      return '<div class="lrow static big"><span class="no warn">' + esc(d.flat.no) + '</span><span class="who"><b>' + esc(ct.name || (d.prev ? 'Önceki sakin' : 'Sakin bilgisi yok')) + '</b><small>' + (d.prev ? 'Önceki sakin · ' : (ct.owner ? 'Daire boş · Ev sahibi · ' : '')) + esc(ct.phone || 'telefon yok') + ' · ' + d.late.length + ' ay · ' + esc(S.periodsLabel(d.late)) + '</small>' + (sent ? '<small class="sentmark">Mesaj hazırlandı: ' + fmtDate(sent.date) + '</small>' : '') + '</span><span class="amt warn">' + money(d.amount) + '</span>' + btn + '</div>';
+      return '<div class="lrow static big"><span class="no warn">' + esc(d.flat.no) + '</span><span class="who"><b>' + esc(ct.name || (d.prev ? prevTag(d.h) : 'Sakin bilgisi yok')) + '</b><small>' + (d.prev ? prevTag(d.h) + ' · ' : (ct.owner ? 'Daire boş · Ev sahibi · ' : '')) + esc(ct.phone || 'telefon yok') + ' · ' + d.late.length + ' ay · ' + esc(S.periodsLabel(d.late)) + '</small>' + (sent ? '<small class="sentmark">Mesaj hazırlandı: ' + fmtDate(sent.date) + '</small>' : '') + '</span><span class="amt warn">' + money(d.amount) + '</span>' + btn + '</div>';
     }).join('');
     return list || (all.length ? '<p class="empty">Eşleşen daire yok.</p>' : '<p class="empty">Şu an borcu olan daire yok.</p>');
   }
@@ -631,15 +641,15 @@
         const late = S.flatLate(f, paid);
         const pv = months.map((p, i) => (cs[i] === 'B' ? S.residentFor(f, p) : null));
         const pg = []; late.forEach((p) => { const rr = S.residentFor(f, p); if (!rr) return; let g = pg.find((x) => x.r === rr); if (!g) pg.push(g = { r: rr, n: 0 }); g.n++; });
-        const note = pg.length ? pg.map((g) => esc(g.r.name || 'Önceki sakin') + ': ' + g.n + ' ay (' + money(g.n * dues) + ')').join(' · ') + ' · Şimdiki: ' + (late.length - pg.reduce((a, g) => a + g.n, 0)) + ' ay' : '';
+        const note = pg.length ? pg.map((g) => esc(g.r.name || 'Önceki sakin') + ' (' + prevKind(g.r) + '): ' + g.n + ' ay (' + money(g.n * dues) + ')').join(' · ') + ' · Şimdiki: ' + (late.length - pg.reduce((a, g) => a + g.n, 0)) + ' ay' : '';
         return { f, cs, late, pv, note };
       });
       const lateY = rows.filter((r) => r.cs.includes('B'));
       return {
         file: 'aidat-durum-' + y,
-        csv: [['Daire', 'Sakin'].concat(months.map(S.monthShort), ['Güncel borç'])].concat(rows.map((r) => [r.f.no, who(r.f)].concat(r.cs.map((c, i) => (r.pv[i] ? 'B (' + (r.pv[i].name || 'önceki sakin') + ')' : c)), [numCsv(r.late.length * dues)]))),
+        csv: [['Daire', 'Sakin'].concat(months.map(S.monthShort), ['Güncel borç'])].concat(rows.map((r) => [r.f.no, who(r.f)].concat(r.cs.map((c, i) => (r.pv[i] ? 'B (' + prevTag(r.pv[i]).toLowerCase() + ': ' + (r.pv[i].name || 'isimsiz') + ')' : c)), [numCsv(r.late.length * dues)]))),
         html: paperHead('Aidat Durum Raporu', y) +
-          table([['Daire'], ['Sakin']].concat(months.map((p) => [S.monthShort(p)]), [['Borç', 1]]), rows.map((r) => [esc(r.f.no), esc(who(r.f) || '—') + (r.note ? '<small class="pnote">' + r.note + '</small>' : '')].concat(r.cs.map((c, i) => (c === 'B' ? '<b class="due' + (r.pv[i] ? ' pv' : '') + '"' + (r.pv[i] ? ' title="Önceki sakin: ' + esc(r.pv[i].name || '') + '"' : '') + '>B</b>' : c)), [r.late.length ? money(r.late.length * dues) : '—'])), 'tight') +
+          table([['Daire'], ['Sakin']].concat(months.map((p) => [S.monthShort(p)]), [['Borç', 1]]), rows.map((r) => [esc(r.f.no), esc(who(r.f) || '—') + (r.note ? '<small class="pnote">' + r.note + '</small>' : '')].concat(r.cs.map((c, i) => (c === 'B' ? '<b class="due' + (r.pv[i] ? ' pv' : '') + '"' + (r.pv[i] ? ' title="' + prevTag(r.pv[i]) + ': ' + esc(r.pv[i].name || '') + '"' : '') + '>B</b>' : c)), [r.late.length ? money(r.late.length * dues) : '—'])), 'tight') +
           '<p class="muted">Ö: ödendi · B: borç (vadesi geçmiş) · ' + (rows.some((r) => r.note) ? '<b class="due pv">B</b>: önceki sakin / ev sahibinin borcu · ' : '') + '–: vadesi gelmedi · ·: takip dışı</p>',
       };
     }
@@ -656,14 +666,14 @@
         if (S.isOverdue(p)) {
           tl += dues; const pr = S.residentFor(f, p);
           if (pr) { let g = pgs.find((x) => x.r === pr); if (!g) pgs.push(g = { r: pr, n: 0 }); g.n++; }
-          return [S.monthLabel(p), '<b class="due">Borç</b>' + (pr ? '<span class="ptag">Önceki sakin: ' + esc(pr.name || 'isimsiz') + '</span>' : ''), '—', money(dues)];
+          return [S.monthLabel(p), '<b class="due">Borç</b>' + (pr ? '<span class="ptag">' + prevTag(pr) + ': ' + esc(pr.name || 'isimsiz') + '</span>' : ''), '—', money(dues)];
         }
         return [S.monthLabel(p), 'Vadesi gelmedi', '—', money(dues)];
       });
       return {
         file: 'ekstre-daire-' + f.no,
         csv: [['Dönem', 'Durum', 'Ödeme tarihi', 'Tutar']].concat(rows.map((r) => r.map((c) => String(c).replace(/<[^>]+>/g, '')))),
-        html: paperHead('Daire Hesap Ekstresi', 'Daire ' + f.no + (who(f) ? ' · ' + who(f) : '')) + sumBoxes([['Toplam ödenen', money(tp)], ['Güncel borç', money(tl)]].concat(pgs.length ? pgs.map((g) => [esc(g.r.name || 'Önceki sakin') + ' (önceki sakin)', money(g.n * dues)]).concat([[esc(who(f) || 'Şimdiki sakin') + ' (şimdiki)', money(tl - pgs.reduce((a, g) => a + g.n * dues, 0))]]) : [])) + table([['Dönem'], ['Durum'], ['Ödeme tarihi'], ['Tutar', 1]], rows),
+        html: paperHead('Daire Hesap Ekstresi', 'Daire ' + f.no + (who(f) ? ' · ' + who(f) : '')) + sumBoxes([['Toplam ödenen', money(tp)], ['Güncel borç', money(tl)]].concat(pgs.length ? pgs.map((g) => [esc(g.r.name || 'Önceki sakin') + ' (' + prevTag(g.r).toLowerCase() + ')', money(g.n * dues)]).concat([[esc(who(f) || 'Şimdiki sakin') + ' (şimdiki)', money(tl - pgs.reduce((a, g) => a + g.n * dues, 0))]]) : [])) + table([['Dönem'], ['Durum'], ['Ödeme tarihi'], ['Tutar', 1]], rows),
       };
     }
     const fl = S.flats();
@@ -785,17 +795,18 @@
     flatmove(fd, form) {
       const f = S.flatById(form.dataset.id);
       if (!f) return;
-      const name = String(fd.get('name')).trim();
-      if (!name) return toast('Yeni sakinin adını yazın.');
+      const st = fd.get('role'), empty = st === 'Ev boş';
+      const name = String(fd.get('name') || '').trim();
+      if (!empty && !name) return toast('Yeni sakinin adını yazın.');
       const dues = Number(S.get().settings.monthlyDues) || 0;
       const debt = f.noDues ? 0 : S.flatLate(f, S.paidSet()).length * dues;
       const hist = (f.history || []).slice();
       if (f.name || f.phone) hist.push({ name: f.name || '', role: f.role || '', phone: f.phone || '', plate: f.plate || '', from: f.moveIn || '', to: fd.get('to') || '', debt });
       else hist.push({ name: String(fd.get('prevName') || '').trim() || 'Önceki ev sahibi', role: 'Ev sahibi', phone: String(fd.get('prevPhone') || '').trim(), plate: '', from: '', to: fd.get('to') || '', debt });
-      const asOwner = fd.get('role') === 'Ev sahibi';
       undoPush(f.id, 'Daire ' + f.no + ' sakin değişikliği');
-      S.updateFlat(f.id, { history: hist, name, role: fd.get('role'), phone: String(fd.get('phone')).trim(), email: '', plate: '', moveIn: fd.get('moveIn') || '' });
-      if (asOwner) S.updateFlat(f.id, { ownerName: '', ownerPhone: '' });
+      const own = st === 'Ev sahibi' ? { ownerName: '', ownerPhone: '' } : { ownerName: String(fd.get('ownerName') || '').trim(), ownerPhone: String(fd.get('ownerPhone') || '').trim() };
+      if (empty) S.updateFlat(f.id, Object.assign({ history: hist, name: '', role: 'Ev sahibi', phone: '', plate: '', job: '', moveIn: '' }, own));
+      else S.updateFlat(f.id, Object.assign({ history: hist, name, role: st, phone: String(fd.get('phone') || '').trim(), plate: '', job: '', moveIn: fd.get('moveIn') || '' }, own));
       render(); openModal(flatForm(S.flatById(f.id))); toast('Sakin değişikliği kaydedildi.', ['Geri al', 'flat-undo']);
     },
     flat(fd, form) {
@@ -972,6 +983,8 @@
       ui.kasaMonths.sort(); render();
     },
     'kasa-mon-all'() { ui.kasaMonths = []; render(); },
+    'aidat-prevonly'() { ui.aidatPrevOnly = !ui.aidatPrevOnly; render(); },
+    'prev-msg'(el) { ui.mesajSearch = el.dataset.q; location.hash = '#/mesaj'; },
     'pay-open'(el) { openModal(payForm(el.dataset.flat, el.dataset.period)); },
     'pay-del'(el) { if (window.confirm('Bu ödeme kaydı silinsin mi?')) { S.removeTx(el.dataset.id); closeModal(); render(); toast('Ödeme silindi'); } },
     wa(el, e) {
@@ -990,6 +1003,11 @@
     'rep-img'() { ui.repMenu = false; render(); setTimeout(saveReportImage, 30); },
   };
   const CHANGES = {
+    'move-role'(el) {
+      const v = el.value, form = el.closest('form');
+      form.querySelectorAll('[data-sec=new]').forEach((x) => { x.hidden = v === 'Ev boş'; });
+      form.querySelectorAll('[data-sec=own]').forEach((x) => { x.hidden = v === 'Ev sahibi'; });
+    },
     'flat-role'(el) {
       const v = el.value, form = el.closest('form');
       form.querySelectorAll('[data-sec=res]').forEach((x) => { x.hidden = v === 'Ev boş'; });

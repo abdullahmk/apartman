@@ -294,3 +294,17 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
 .infodl { display: grid; grid-template-columns: 96px 1fr; gap: 7px 10px; margin: 12px 0; }
 .infodl dt { color: var(--muted); } .infodl dd { margin: 0; word-break: break-word; } .infodl a { color: inherit; }
 .wrapact { flex-wrap: wrap; gap: 8px; }
+
+.matrix tbody tr { height: 46px; }
+.matrix tbody td, .matrix tbody th { height: 46px; box-sizing: border-box; vertical-align: middle; }
+.matrix td.na { height: 46px; }
+
+.prevbox { background: var(--cell-due-bg); border: 1px solid var(--warn, #B8742A); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; color: var(--cell-due); }
+.prevbox h3 { margin: 0 0 8px; font-size: 14px; display: flex; justify-content: space-between; gap: 10px; }
+.prow { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(154,52,18,.25); flex-wrap: wrap; }
+.prow .no { width: 30px; height: 30px; border-radius: 8px; background: rgba(154,52,18,.18); display: flex; align-items: center; justify-content: center; font-weight: 800; flex: none; }
+.prow .who { flex: 1; min-width: 160px; } .prow .who small { display: block; opacity: .85; font-size: 11.5px; }
+.prow .amt { font-weight: 700; }
+.ptg { display: inline-block; padding: 1px 7px; border-radius: 5px; background: rgba(154,52,18,.2); color: var(--cell-due); font-size: 10.5px; font-weight: 700; margin-left: 4px; }
+.prevonly.on { background: var(--cell-due-bg); color: var(--cell-due); border-color: var(--warn, #B8742A); }
+.toolbar .prevonly { white-space: nowrap; }
