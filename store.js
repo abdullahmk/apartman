@@ -243,10 +243,9 @@
     const hist = f.history || [];
     if (!hist.length) return null;
     const dd = p + '-' + pad(Math.min(Number(db.settings.dueDay) || 5, 28));
-    const b = f.moveIn || hist[hist.length - 1].to;
-    if (!b || dd >= b) return null;
     for (let i = 0; i < hist.length; i++) if (hist[i].to && dd < hist[i].to) return hist[i];
-    return hist[hist.length - 1];
+    if (f.moveIn && dd < f.moveIn) return hist[hist.length - 1];
+    return null;
   }
   function debtors() {
     const paid = paidSet();
