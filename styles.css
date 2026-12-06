@@ -329,6 +329,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
 .exgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin-top: 6px; }
 /* Borçlar tablosu: az iş olsa da sütunlar geniş olmasın */
 .matrix.borcm { width: auto; min-width: 0; }
-.matrix.borcm th.shth { width: 104px; min-width: 104px; max-width: 104px; }
-.matrix.borcm .cell { width: 96px; min-width: 0; }
+.matrix.borcm th.shth { width: var(--bw, 140px); min-width: var(--bw, 140px); max-width: var(--bw, 140px); }
+.matrix.borcm .cell { width: calc(var(--bw, 140px) - 8px); min-width: 0; }
+.toolbar .bw { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.toolbar .bw input { width: 120px; }
 .matrix.borcm td { padding: 3px 4px; }

@@ -254,7 +254,7 @@
   const shareFlats = (t) => flats().filter((f) => !f.noDues && (t.share.exempt || []).indexOf(f.id) < 0);
   const sharePayments = (t, flatId) => db.tx.filter((x) => !x.del && x.type === 'gelir' && x.category === 'Katkı payı' && x.taskId === t.id && x.flatId === flatId);
   const sharePaid = (t, flatId) => sharePayments(t, flatId).reduce((a, x) => a + (Number(x.amount) || 0), 0);
-  const shareDate = (t) => (t.status === 'done' && t.doneAt ? t.doneAt : (t.share.due || isoDate(clock.today())));
+  const shareDate = (t) => { const d = t.status === 'done' && t.doneAt ? t.doneAt : '', v = t.share.due || ''; return d && v ? (d < v ? d : v) : (d || v || isoDate(clock.today())); };
   const shareOverdue = (t) => !t.share.due || isoDate(clock.today()) > t.share.due;
   function shareState(t, f) {
     const amount = Number(t.share.amount) || 0, paid = sharePaid(t, f.id), rest = Math.max(0, amount - paid);

@@ -457,7 +457,7 @@
       '<div data-sec="sharef"' + (sh ? '' : ' hidden') + '>' + prog +
       '<div class="two"><label class="f">Daire başı tutar (₺)<input name="shareAmount" inputmode="decimal" value="' + (sh && sh.amount > 0 ? esc(String(sh.amount).replace('.', ',')) : '') + '" placeholder="₺"></label><label class="f">Son ödeme tarihi<input type="date" name="shareDue" value="' + esc((sh && sh.due) || '') + '"></label></div>' +
       '<details class="exempt"><summary>Kapsam dışı daireler' + (ex.length ? ' (' + ex.length + ')' : '') + '</summary><div class="exgrid">' + flats.map((f) => '<label class="chk"><input type="checkbox" name="exempt" value="' + f.id + '"' + (ex.indexOf(f.id) >= 0 ? ' checked' : '') + '> Daire ' + esc(f.no) + (who(f) ? ' · ' + esc(who(f)) : '') + '</label>').join('') + '</div></details>' +
-      '<p class="muted">Tutar her daire için eşittir. Aidat takibi dışındaki daireler otomatik kapsam dışıdır. Önceki sakin ayrımı için iş tamamlandıysa tamamlanma tarihi, değilse son ödeme tarihi esas alınır.' + (sh ? ' · ' + S.shareSummary(t).n + ' daire × ' + money(sh.amount) + ' = ' + money(S.shareSummary(t).target) : '') + '</p></div></div>';
+      '<p class="muted">Tutar her daire için eşittir. Aidat takibi dışındaki daireler otomatik kapsam dışıdır. Önceki sakin ayrımı için tamamlanma tarihi ile son ödeme tarihinden hangisi önceyse, o tarihte dairede oturan kişi borçlu sayılır.' + (sh ? ' · ' + S.shareSummary(t).n + ' daire × ' + money(sh.amount) + ' = ' + money(S.shareSummary(t).target) : '') + '</p></div></div>';
   }
   function taskForm(t) {
     const isNew = !t.id;
@@ -497,6 +497,7 @@
     if (!q) return true;
     return (flatText(f) + ' ' + (f.name ? (f.phone || '') : (f.ownerPhone || ''))).toLowerCase().indexOf(q) >= 0;
   };
+  const borcW = () => { let v = 140; try { v = Number(localStorage.getItem('apt-borc-w')) || 140; } catch (e) {} return Math.max(80, Math.min(260, v)); };
   function viewBorc() {
     const tasks = S.shareTasks(), flats = S.flats();
     const sums = tasks.map((t) => S.shareSummary(t));
@@ -520,7 +521,7 @@
     borcRows = buildRows;
     const body = !tasks.length
       ? '<section class="card"><p class="empty">Henüz katkı payı toplanan bir iş yok. <a href="#/isler">İşler</a> sayfasında bir işi açıp “Daire başı katkı payı al” seçeneğini işaretleyin.</p></section>'
-      : '<section class="card"><div class="toolbar"><input type="search" id="borc-q" aria-label="Ara" placeholder="Daire no veya isim ara" value="' + esc(ui.borcSearch || '') + '"></div><div class="scroll"><table class="matrix borcm"><thead><tr><th scope="col">Daire · Sakin</th>' +
+      : '<section class="card"><div class="toolbar"><input type="search" id="borc-q" aria-label="Ara" placeholder="Daire no veya isim ara" value="' + esc(ui.borcSearch || '') + '"><label class="bw">Sütun genişliği <input type="range" id="borc-w" min="80" max="260" step="10" value="' + borcW() + '"></label></div><div class="scroll"><table class="matrix borcm" style="--bw:' + borcW() + 'px"><thead><tr><th scope="col">Daire · Sakin</th>' +
         tasks.map((t) => '<th scope="col" class="shth"><button type="button" class="skname" data-act="task-open" data-id="' + t.id + '">' + esc(t.title) + '</button><small>' + money(t.share.amount) + (t.share.due ? ' · son ' + fmtDate(t.share.due) : '') + '</small></th>').join('') + '<th scope="col">Borç</th></tr></thead><tbody id="borc-body">' + buildRows() + '</tbody></table></div>' +
         '<div class="legend2"><span><b class="ok">Öd.</b> ödendi</span><span><b class="part">₺ / ₺</b> kısmi ödeme</span><span><b class="due">Borç</b> vadesi geçmiş</span><span><b>–</b> vadesi gelmedi</span><span><b>·</b> kapsam dışı</span></div></section>';
     const prevS = S.shareDebts(true).filter((d) => d.h), prevSum = prevS.reduce((a, d) => a + d.rest, 0);
@@ -1157,6 +1158,7 @@
   document.addEventListener('input', (e) => {
     const t = e.target;
     if (t.id === 'flat-q') { ui.flatSearch = t.value; $('#flat-list').innerHTML = flatListHtml(); }
+    else if (t.id === 'borc-w') { try { localStorage.setItem('apt-borc-w', t.value); } catch (e) {} const m = $('.matrix.borcm'); if (m) m.style.setProperty('--bw', t.value + 'px'); }
     else if (t.id === 'borc-q') { ui.borcSearch = t.value; if (borcRows) $('#borc-body').innerHTML = borcRows(); }
     else if (t.id === 'aidat-q') { ui.aidatSearch = t.value; if (aidatRows) $('#aidat-body').innerHTML = aidatRows(); }
     else if (t.id === 'task-q') { ui.taskSearch = t.value; $('#task-list').innerHTML = taskListHtml(); }
