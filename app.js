@@ -24,7 +24,7 @@
   };
   const svg = (d, s) => '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
   const NAV = [['ozet', 'Genel'], ['daireler', 'Daireler'], ['aidat', 'Aidat / Borç'], ['kasa', 'Gelir – Gider'], ['isler', 'İşler'], ['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']];
-  const BOTTOM = [['ozet', 'Özet'], ['daireler', 'Daireler'], ['kasa', 'Kasa'], ['aidat', 'Aidat']];
+  const BOTTOM = [['ozet', 'Genel'], ['daireler', 'Daireler'], ['aidat', 'Aidat'], ['kasa', 'Kasa']];
 
   const GELIR_CATS = ['Aidat', 'Diğer'];
   const GIDER_CATS = ['Temizlik', 'Asansör', 'Elektrik', 'Bakım – Onarım', 'EFT', 'Demirbaş', 'Sarf malzeme', 'Diğer'];
@@ -298,7 +298,7 @@
       '<label class="f">Not<textarea name="note" rows="2">' + esc(f.note || '') + '</textarea></label>' +
       (isNew ? '' : '<div class="histbox"><div class="histh"><b>Sakin geçmişi</b><span class="histbtns"><button type="button" class="btn ghost" data-act="hist-add" data-id="' + f.id + '">Önceki kişi ekle</button><button type="button" class="btn ghost" data-act="flat-change" data-id="' + f.id + '">Sakin değişti</button></span></div>' +
         ((f.history || []).length ? (f.history || []).map((h, i) => [h, i]).reverse().map((x) => { const h = x[0]; return '<div class="histrow"><div class="histline"><b>' + esc(h.name || 'İsimsiz') + '</b><button type="button" class="histdel" data-act="hist-del" data-id="' + f.id + '" data-i="' + x[1] + '" aria-label="Geçmiş kaydını sil">Sil</button></div><span>' + esc(h.role || '') + (h.from || h.to ? ' · ' + (h.from ? fmtDate(h.from) : '…') + ' – ' + (h.to ? fmtDate(h.to) : '…') : '') + '</span>' + (h.debt ? '<small>Çıkışta borç: ' + money(h.debt) + '</small>' : '') + '</div>'; }).join('') : '<p class="muted">Önceki sakin kaydı yok.</p>') + '</div>') +
-      '<label class="chk"><input type="checkbox" name="manager" data-change="flat-mgr"' + (f.manager ? ' checked' : '') + '>Apartman yöneticisi (aidattan muaf, katkı payına dahil, raporlarda “Hazırlayan”)</label>' + (S.managerFlat() && S.managerFlat().id !== f.id ? '<p class="muted mgrnote">Şu an yönetici: Daire ' + esc(S.managerFlat().no) + '. Burayı işaretlerseniz yöneticilik bu daireye geçer.</p>' : '') +
+      '<label class="chk"><input type="checkbox" name="manager" data-change="flat-mgr"' + (f.manager ? ' checked' : '') + '>Apartman yöneticisi</label>' + (S.managerFlat() && S.managerFlat().id !== f.id ? '<p class="muted mgrnote">Şu an yönetici: Daire ' + esc(S.managerFlat().no) + '. Burayı işaretlerseniz yöneticilik bu daireye geçer.</p>' : '') +
       '<label class="chk"><input type="checkbox" name="noDues"' + (f.noDues || f.manager ? ' checked' : '') + (f.manager ? ' disabled' : '') + '>Bu daire aidat takibi dışında</label>' +
       '<div class="actions">' + (isNew ? '' : '<button type="button" class="btn danger" data-act="flat-del" data-id="' + f.id + '">Sil</button>') +
       (isNew ? '' : '<a class="btn ghost" href="#/raporlar" data-act="flat-statement" data-id="' + f.id + '">Hesap ekstresi</a>') +
