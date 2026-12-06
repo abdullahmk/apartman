@@ -1,4 +1,5 @@
 :root, :root[data-theme="light"] {
+  --cell-part-bg:#FEF3C7; --cell-part:#854D0E;
   --p-bg:#FFFFFF; --p-text:#1B2433; --p-border:#E1E6EF; --p-muted:#4B5870; --p-rule:#13203A; --p-box:#F3F5F8; --p-track:#EEF2F8; --p-line2:#BCC6D8; --p-due:#9A3412;
   --bg: #F3F5F8; --surface: #FFFFFF; --surface2: #F3F5F8; --border: #E1E6EF; --border2: #BCC6D8;
   --text: #1B2433; --muted: #4B5870; --accent: #1D4ED8; --accent-text: #FFFFFF; --link: #1D4ED8;
@@ -8,6 +9,7 @@
   --side: #13203A; --side-text: #C9D3E6; --side-active: #22335A; --input: #FFFFFF; --bubble: #E3EDFF; --danger: #B42318;
 }
 :root[data-theme="dark"] {
+  --cell-part-bg:#3D3A12; --cell-part:#F5E58A;
   --p-bg:#1B2A42; --p-text:#E6ECF5; --p-border:#2F4060; --p-muted:#A3B1C9; --p-rule:#6C82A8; --p-box:#13203A; --p-track:#26344D; --p-line2:#3A4A68; --p-due:#F5B05A;
   --bg: #0E1626; --surface: #172236; --surface2: #0F1A2E; --border: #26344D; --border2: #3A4A68;
   --text: #E6ECF5; --muted: #A3B1C9; --accent: #3B6FE0; --accent-text: #FFFFFF; --link: #8DB4FF;
@@ -18,6 +20,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
+    --cell-part-bg:#3D3A12; --cell-part:#F5E58A;
     --p-bg:#1B2A42; --p-text:#E6ECF5; --p-border:#2F4060; --p-muted:#A3B1C9; --p-rule:#6C82A8; --p-box:#13203A; --p-track:#26344D; --p-line2:#3A4A68; --p-due:#F5B05A;
     --bg: #0E1626; --surface: #172236; --surface2: #0F1A2E; --border: #26344D; --border2: #3A4A68;
     --text: #E6ECF5; --muted: #A3B1C9; --accent: #3B6FE0; --accent-text: #FFFFFF; --link: #8DB4FF;
@@ -308,3 +311,19 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
 .ptg { display: inline-block; padding: 1px 7px; border-radius: 5px; background: rgba(154,52,18,.2); color: var(--cell-due); font-size: 10.5px; font-weight: 700; margin-left: 4px; }
 .prevonly.on { background: var(--cell-due-bg); color: var(--cell-due); border-color: var(--warn, #B8742A); }
 .toolbar .prevonly { white-space: nowrap; }
+
+.tabsw { display: inline-flex; background: var(--surface2); border-radius: 10px; padding: 3px; margin-bottom: 14px; gap: 2px; }
+.tabsw button { border: 0; background: none; padding: 8px 16px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.tabsw button.on { background: var(--accent); color: var(--accent-text); }
+.cell.part { background: var(--cell-part-bg); color: var(--cell-part); line-height: 1.15; }
+.cell small { display: block; font-size: 10px; font-weight: 500; opacity: .85; }
+.legend2 b.part { color: var(--cell-part); }
+.matrix th.shth { white-space: normal; min-width: 96px; max-width: 150px; line-height: 1.2; }
+.matrix th.shth .skname { font-size: 12px; text-align: center; }
+.matrix th.shth small { display: block; font-weight: 500; color: var(--muted); font-size: 10.5px; margin-top: 2px; }
+.matrix td.tot.warn { color: var(--warn); }
+.sharebox { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.shareprog { margin: 8px 0; } .shareprog small { display: block; color: var(--muted); margin-top: 4px; } .shareprog small.warn { color: var(--warn); }
+.sbar { height: 8px; border-radius: 6px; background: var(--surface2); overflow: hidden; margin-top: 6px; } .sbar i { display: block; height: 100%; background: var(--accent); }
+.exempt { margin: 8px 0; } .exempt summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.exgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin-top: 6px; }

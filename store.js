@@ -239,13 +239,39 @@
     return monthsBetween(flatStart(f), curYm()).filter((p) => isOverdue(p) && !paid.has(f.id + '|' + p));
   }
   /* Bu dönemin aidatı hangi sakine ait? null = şu anki sakin, nesne = önceki sakin kaydı */
-  function residentFor(f, p) {
+  function residentForDate(f, dd) {
     const hist = f.history || [];
     if (!hist.length) return null;
-    const dd = p + '-' + pad(Math.min(Number(db.settings.dueDay) || 5, 28));
     for (let i = 0; i < hist.length; i++) if (hist[i].to && dd < hist[i].to) return hist[i];
     if (f.moveIn && dd < f.moveIn) return hist[hist.length - 1];
     return null;
+  }
+  function residentFor(f, p) {
+    return residentForDate(f, p + '-' + pad(Math.min(Number(db.settings.dueDay) || 5, 28)));
+  }
+  /* --- katkı payı (işlere bağlı, daire başı eşit) --- */
+  const shareTasks = () => db.tasks.filter((t) => !t.del && t.share && t.share.on).sort((a, b) => String(a.share.due || '9999').localeCompare(String(b.share.due || '9999')) || String(a.title).localeCompare(String(b.title), 'tr'));
+  const shareFlats = (t) => flats().filter((f) => !f.noDues && (t.share.exempt || []).indexOf(f.id) < 0);
+  const sharePayments = (t, flatId) => db.tx.filter((x) => !x.del && x.type === 'gelir' && x.category === 'Katkı payı' && x.taskId === t.id && x.flatId === flatId);
+  const sharePaid = (t, flatId) => sharePayments(t, flatId).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+  const shareOverdue = (t) => !t.share.due || isoDate(clock.today()) > t.share.due;
+  function shareState(t, f) {
+    const amount = Number(t.share.amount) || 0, paid = sharePaid(t, f.id), rest = Math.max(0, amount - paid);
+    const od = shareOverdue(t);
+    return { amount, paid, rest, state: rest <= 0 ? 'ok' : paid > 0 ? 'part' : od ? 'due' : 'fut', overdue: od };
+  }
+  function shareSummary(t) {
+    const fl = shareFlats(t); let collected = 0, paidN = 0, debtN = 0, debt = 0;
+    fl.forEach((f) => { const st = shareState(t, f); collected += st.paid; if (st.rest <= 0) paidN++; else if (st.overdue) { debtN++; debt += st.rest; } });
+    return { n: fl.length, target: fl.length * (Number(t.share.amount) || 0), collected, paidN, debtN, debt };
+  }
+  function shareDebts() {
+    const out = [];
+    shareTasks().forEach((t) => shareFlats(t).forEach((f) => {
+      const st = shareState(t, f);
+      if (st.rest > 0 && st.overdue) out.push({ task: t, flat: f, rest: st.rest, amount: st.amount, paid: st.paid, h: residentForDate(f, t.share.due || isoDate(clock.today())) });
+    }));
+    return out;
   }
   function debtors() {
     const paid = paidSet();
@@ -382,7 +408,7 @@
     revision, clock, uid, pad, ymOf, isoDate, curYm, addMonths, monthsBetween, monthName, monthShort, monthLabel, MONTHS, MONTHS_SHORT,
     money, parseAmount, DEFAULT_TEMPLATE,
     get, meta, setMeta, markSynced, onChange, serialize, merge, replaceData, backupLocal, normalize,
-    residentFor, updateSettings, setup, addFlat, updateFlat, removeFlat, flats, flatById,
+    residentFor, residentForDate, shareTasks, shareFlats, sharePayments, sharePaid, shareState, shareSummary, shareDebts, updateSettings, setup, addFlat, updateFlat, removeFlat, flats, flatById,
     addTx, updateTx, removeTx, txs, addTask, updateTask, removeTask, tasks, taskById,
     dueDate, isOverdue, paidSet, flatStart, flatLate, debtors, monthSummary, balance, lastMonths, yearMonths, categoryTotals,
     periodsLabel, contactOf, fillTemplate, normalizePhone, waUrl, sentKey, sentFor, logSent,

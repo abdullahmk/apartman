@@ -23,7 +23,7 @@
     more: 'M5 12h.01M12 12h.01M19 12h.01',
   };
   const svg = (d, s) => '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
-  const NAV = [['ozet', 'Genel Bakış'], ['daireler', 'Daireler & Sakinler'], ['kasa', 'Gelir – Gider'], ['isler', 'İşler'], ['aidat', 'Aidat Takibi'], ['mesaj', 'Borçlulara Mesaj'], ['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']];
+  const NAV = [['ozet', 'Genel Bakış'], ['daireler', 'Daireler'], ['kasa', 'Gelir – Gider'], ['isler', 'İşler'], ['aidat', 'Aidat / Borç Takibi'], ['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']];
   const BOTTOM = [['ozet', 'Özet'], ['daireler', 'Daireler'], ['kasa', 'Kasa'], ['aidat', 'Aidat']];
 
   const GELIR_CATS = ['Aidat', 'Diğer'];
@@ -177,7 +177,7 @@
       '<nav aria-label="Ana menü">' + NAV.map((n) => '<a class="nav-item' + (n[0] === r ? ' active' : '') + '" href="#/' + n[0] + '"' + (n[0] === r ? ' aria-current="page"' : '') + '>' + svg(ICON[n[0]], 18) + '<span>' + n[1] + '</span></a>').join('') + '</nav>' +
       '<div class="side-foot">' + chip + '</div>';
     $('#topbar').innerHTML = '<div class="tb-name">' + esc(name) + '</div>' + chip;
-    const moreActive = ['isler', 'mesaj', 'raporlar', 'ayarlar'].indexOf(r) >= 0;
+    const moreActive = ['isler', 'raporlar', 'ayarlar'].indexOf(r) >= 0;
     $('#bottombar').innerHTML = BOTTOM.map((n) => '<a class="bb-item' + (n[0] === r ? ' active' : '') + '" href="#/' + n[0] + '">' + svg(ICON[n[0]], 22) + '<span>' + n[1] + '</span></a>').join('') +
       '<button class="bb-item' + (moreActive ? ' active' : '') + '" data-act="more">' + svg(ICON.more, 22) + '<span>Daha fazla</span></button>';
   }
@@ -190,7 +190,7 @@
     const max = Math.max(1, ...months.map((m) => Math.max(m.gelir, m.gider)));
     const today = S.clock.today();
     const banner = deb.length && today.getDate() >= Number(st.reminderDay)
-      ? '<div class="banner"><div><b>Aidat hatırlatması</b><br>' + deb.length + ' dairenin aidatı ödenmemiş (' + money(debt) + ').</div><a class="btn primary" href="#/mesaj">Mesajları hazırla</a></div>' : '';
+      ? '<div class="banner"><div><b>Aidat hatırlatması</b><br>' + deb.length + ' dairenin aidatı ödenmemiş (' + money(debt) + ').</div><a class="btn primary" href="#/aidat">Aidat takibine git</a></div>' : '';
     const kp = [
       ['Kasa bakiyesi', money(S.balance()), 'Bu ay net ' + money(ms.net), ms.net < 0 ? 'warn' : 'ok'],
       ['Bu ay tahsilat', money(ms.gelir), ms.paid + ' / ' + ms.expected + ' daire aidat ödedi', 'ok'],
@@ -204,7 +204,7 @@
       '<div class="bars">' + months.map((m) => '<div class="barcol"><div class="bar in" title="Gelir ' + money(m.gelir) + '" style="height:' + Math.max(m.gelir ? 2 : 0, Math.round(m.gelir / max * 100)) + '%"></div><div class="bar out" title="Gider ' + money(m.gider) + '" style="height:' + Math.max(m.gider ? 2 : 0, Math.round(m.gider / max * 100)) + '%"></div></div>').join('') + '</div>' +
       '<div class="barlabels">' + months.map((m) => '<div>' + S.monthShort(m.period) + '</div>').join('') + '</div></div>' +
       '<div class="card grow1"><div class="card-h"><b>Geciken aidatlar</b></div>' +
-      (deb.length ? deb.slice(0, 5).map((d) => '<div class="lrow static"><span class="who"><b>' + esc(who(d.flat) || 'Daire ' + d.flat.no) + '</b><small>Daire ' + esc(d.flat.no) + ' · ' + d.late.length + ' aylık borç</small></span><span class="amt warn">' + money(d.amount) + '</span></div>').join('') + '<a class="btn ghost full" href="#/mesaj">Hatırlatma mesajı hazırla</a>' : '<p class="empty">Geciken aidat yok.</p>') + '</div></section>' +
+      (deb.length ? deb.slice(0, 5).map((d) => '<div class="lrow static"><span class="who"><b>' + esc(who(d.flat) || 'Daire ' + d.flat.no) + '</b><small>Daire ' + esc(d.flat.no) + ' · ' + d.late.length + ' aylık borç</small></span><span class="amt warn">' + money(d.amount) + '</span></div>').join('') + '<a class="btn ghost full" href="#/aidat">Aidat takibine git</a>' : '<p class="empty">Geciken aidat yok.</p>') + '</div></section>' +
       openTasksCard() +
       '<section class="card"><div class="card-h"><b>Son hareketler</b><a href="#/kasa" class="link">Tümü</a></div>' +
       (moves.length ? moves.map(txRow).join('') : '<p class="empty">Henüz kayıt yok. “+ Yeni kayıt” ile başlayın.</p>') + '</section>';
@@ -215,7 +215,7 @@
     return '<button class="lrow" data-act="tx-open" data-id="' + t.id + '"><span class="date">' + shortDate(t.date) + '</span><span class="who"><b>' + esc(t.description || t.category) + '</b><small>' + sub + '</small></span><span class="amt ' + (t.type === 'gelir' ? 'in' : 'warn') + '">' + (t.type === 'gelir' ? '+' : '−') + money(t.amount) + '</span></button>';
   }
 
-  /* ---------- Daireler & Sakinler ---------- */
+  /* ---------- Daireler ---------- */
   function flatListHtml() {
     const paid = S.paidSet();
     const q = ui.flatSearch.trim().toLowerCase();
@@ -240,7 +240,7 @@
     const all = S.flats();
     const ow = all.filter((f) => f.role === 'Ev sahibi').length;
     const chips = [['all', 'Tümü'], ['owner', 'Ev sahibi'], ['tenant', 'Kiracı'], ['debt', 'Borçlu']];
-    return head('Daireler & Sakinler', all.length + ' daire · ' + ow + ' ev sahibi, ' + (all.length - ow) + ' kiracı', (undoList().length ? '<button class="btn ghost" data-act="flat-undo" title="Son değişikliği geri al">↶ Geri al · ' + esc(undoList()[undoList().length - 1].label) + '</button>' : '') + '<button class="btn primary" data-act="flat-new">+ Daire ekle</button>') +
+    return head('Daireler', all.length + ' daire · ' + ow + ' ev sahibi, ' + (all.length - ow) + ' kiracı', (undoList().length ? '<button class="btn ghost" data-act="flat-undo" title="Son değişikliği geri al">↶ Geri al · ' + esc(undoList()[undoList().length - 1].label) + '</button>' : '') + '<button class="btn primary" data-act="flat-new">+ Daire ekle</button>') +
       '<section class="card"><div class="toolbar"><input type="search" id="flat-q" aria-label="Ara" placeholder="Sakin, daire no, telefon veya plaka ara" value="' + esc(ui.flatSearch) + '">' +
       chips.map((c) => '<button class="pill' + (ui.flatFilter === c[0] ? ' on' : '') + '" data-act="flat-filter" data-v="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
       '<div id="flat-list">' + flatListHtml() + '</div></section>';
@@ -404,8 +404,10 @@
     if (done) parts.push('Tamamlandı ' + (t.doneAt ? fmtDate(t.doneAt) : '') + (t.expenseTxId ? ' · Gider olarak kaydedildi' : ''));
     else parts.push(t.due ? 'Son tarih ' + fmtDate(t.due) : 'Son tarih yok');
     if (t.estimate > 0 && !done) parts.push('Tahmini ' + money(t.estimate));
+    const shOn = t.share && t.share.on;
+    if (shOn) { const sm = S.shareSummary(t); parts.push(sm.paidN + ' / ' + sm.n + ' daire ödedi · ' + money(sm.collected) + ' / ' + money(sm.target)); }
     const note = t.note ? String(t.note).split('\n')[0].slice(0, 70) : '';
-    const chips = (od ? '<span class="chip warn">Geciken</span>' : '') + (t.status === 'doing' ? '<span class="chip">Devam ediyor</span>' : '') +
+    const chips = (shOn ? '<span class="chip">Katkı payı</span>' : '') + (od ? '<span class="chip warn">Geciken</span>' : '') + (t.status === 'doing' ? '<span class="chip">Devam ediyor</span>' : '') +
       (done ? '<span class="chip ok">Tamamlandı</span>' : '<span class="chip' + (t.priority === 'high' ? ' warn' : '') + '">' + PRIO[t.priority || 'normal'][0] + '</span>');
     return '<div class="lrow static taskrow' + (done ? ' tdone' : '') + '"><button type="button" class="tcheck' + (done ? ' on' : '') + '" data-act="task-toggle" data-id="' + t.id + '" aria-pressed="' + done + '" aria-label="' + esc(t.title) + (done ? ' – yeniden aç' : ' – tamamlandı olarak işaretle') + '">' + (done ? '✓' : '') + '</button>' +
       '<button type="button" class="who taskmain" data-act="task-open" data-id="' + t.id + '"><b>' + esc(t.title) + '</b>' + (note ? '<small>' + esc(note) + '</small>' : '') + '<small class="' + (od ? 'od' : '') + '">' + esc(parts.join(' · ')) + '</small></button>' +
@@ -442,6 +444,21 @@
     return '<section class="card"><div class="card-h"><b>Açık işler · ' + open.length + '</b><a href="#/isler" class="link">Tümü</a></div>' +
       open.slice(0, 3).map((t) => '<div class="lrow static"><span class="who"><b>' + esc(t.title) + '</b><small class="' + (taskOverdue(t) ? 'od' : '') + '">' + esc(t.due ? 'Son tarih ' + fmtDate(t.due) : 'Son tarih yok') + (t.status === 'doing' ? ' · Devam ediyor' : '') + '</small></span>' + (taskOverdue(t) ? '<span class="chip warn">Geciken</span>' : '') + '</div>').join('') + '</section>';
   }
+  function shareFormPart(t) {
+    const sh = t.share && t.share.on ? t.share : null, flats = S.flats(), ex = (sh && sh.exempt) || [];
+    let prog = '';
+    if (sh) {
+      const sm = S.shareSummary(t), spent = t.expenseTxId ? ((S.txs().find((x) => x.id === t.expenseTxId) || {}).amount || 0) : 0;
+      prog = '<div class="shareprog"><b>' + sm.paidN + ' / ' + sm.n + ' daire ödedi · ' + money(sm.collected) + ' / ' + money(sm.target) + ' toplandı</b><div class="sbar"><i style="width:' + (sm.target ? Math.min(100, Math.round(sm.collected / sm.target * 100)) : 0) + '%"></i></div>' +
+        (sm.debtN ? '<small class="warn">' + sm.debtN + ' daire borçlu · ' + money(sm.debt) + '</small>' : '') +
+        (spent ? '<small>Harcanan: ' + money(spent) + (spent > sm.collected ? ' · Kasadan karşılanan: ' + money(spent - sm.collected) : ' · Artan: ' + money(sm.collected - spent)) + '</small>' : '') + '</div>';
+    }
+    return '<div class="sharebox"><label class="chk"><input type="checkbox" name="shareOn" data-change="share-toggle"' + (sh ? ' checked' : '') + '> Daire başı katkı payı al</label>' +
+      '<div data-sec="sharef"' + (sh ? '' : ' hidden') + '>' + prog +
+      '<div class="two"><label class="f">Daire başı tutar (₺)<input name="shareAmount" inputmode="decimal" value="' + (sh && sh.amount > 0 ? esc(String(sh.amount).replace('.', ',')) : '') + '" placeholder="₺"></label><label class="f">Son ödeme tarihi<input type="date" name="shareDue" value="' + esc((sh && sh.due) || '') + '"></label></div>' +
+      '<details class="exempt"><summary>Kapsam dışı daireler' + (ex.length ? ' (' + ex.length + ')' : '') + '</summary><div class="exgrid">' + flats.map((f) => '<label class="chk"><input type="checkbox" name="exempt" value="' + f.id + '"' + (ex.indexOf(f.id) >= 0 ? ' checked' : '') + '> Daire ' + esc(f.no) + (who(f) ? ' · ' + esc(who(f)) : '') + '</label>').join('') + '</div></details>' +
+      '<p class="muted">Tutar her daire için eşittir. Aidat takibi dışındaki daireler otomatik kapsam dışıdır.' + (sh ? ' · ' + S.shareSummary(t).n + ' daire × ' + money(sh.amount) + ' = ' + money(S.shareSummary(t).target) : '') + '</p></div></div>';
+  }
   function taskForm(t) {
     const isNew = !t.id;
     return '<form data-form="task" data-id="' + (t.id || '') + '"><h2>' + (isNew ? 'Yeni iş' : 'İşi düzenle') + '</h2>' +
@@ -452,6 +469,7 @@
       '<label class="f">Durum<select name="status">' + Object.keys(STAT).map((k) => '<option value="' + k + '"' + ((t.status || 'open') === k ? ' selected' : '') + '>' + STAT[k] + '</option>').join('') + '</select></label></div>' +
       '<div class="two"><label class="f">Son tarih (isteğe bağlı)<input type="date" name="due" value="' + esc(t.due || '') + '"></label>' +
       '<label class="f">Tahmini tutar (isteğe bağlı)<input name="estimate" inputmode="decimal" value="' + (t.estimate > 0 ? esc(String(t.estimate).replace('.', ',')) : '') + '" placeholder="₺"></label></div>' +
+      shareFormPart(t) +
       '<label class="chk"><input type="checkbox" name="suggestExpense"' + (t.suggestExpense === false ? '' : ' checked') + '> Tamamlanınca gider olarak kaydetmeyi öner</label>' +
       '<div class="actions">' + (isNew ? '' : '<button type="button" class="btn danger" data-act="task-del" data-id="' + t.id + '">Sil</button>') + '<span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button><button class="btn primary">Kaydet</button></div></form>';
   }
@@ -470,6 +488,54 @@
       '<label class="f">Açıklama<input name="description" value="' + esc(t.title) + '"></label>' +
       '<div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="task-exp-skip" data-id="' + t.id + '">Hayır, kaydetme</button><button class="btn primary">Gider olarak kaydet</button></div></form>';
   }
+
+  const tabsHtml = (cur) => '<div class="tabsw no-print" role="tablist"><button type="button" role="tab" class="' + (cur === 'aidat' ? 'on' : '') + '" data-act="aidat-tab" data-v="aidat">Aidat</button><button type="button" role="tab" class="' + (cur === 'borc' ? 'on' : '') + '" data-act="aidat-tab" data-v="borc">Borçlar (Katkı payı)</button></div>';
+  let borcRows = null;
+  const borcMatch = (f) => {
+    const q = (ui.borcSearch || '').trim().toLowerCase();
+    if (!q) return true;
+    return (flatText(f) + ' ' + (f.name ? (f.phone || '') : (f.ownerPhone || ''))).toLowerCase().indexOf(q) >= 0;
+  };
+  function viewBorc() {
+    const tasks = S.shareTasks(), flats = S.flats();
+    const sums = tasks.map((t) => S.shareSummary(t));
+    const open = sums.filter((x) => x.collected < x.target).length;
+    const target = sums.reduce((a, x) => a + x.target, 0), coll = sums.reduce((a, x) => a + x.collected, 0);
+    const sd = S.shareDebts(), debtShare = sd.reduce((a, d) => a + d.rest, 0), debtAidat = S.debtors().reduce((a, d) => a + d.amount, 0);
+    const debtFlatN = new Set(sd.map((d) => d.flat.id)).size;
+    const kp = [['Açık katkı payı', open + ' iş', tasks.length + ' iş takipte', 'muted'], ['Toplanan / hedef', money(coll) + ' / ' + money(target), target ? '%' + Math.round(coll / target * 100) + ' toplandı' : '—', 'ok'], ['Katkı payı borçlu daire', String(debtFlatN), money(debtShare), debtFlatN ? 'warn' : 'ok'], ['Aidat + katkı payı borcu', money(debtAidat + debtShare), 'Aidat ' + money(debtAidat) + ' · Katkı ' + money(debtShare), debtAidat + debtShare ? 'warn' : 'ok']];
+    const buildRows = () => flats.filter(borcMatch).map((f) => {
+      let restSum = 0;
+      const cells = tasks.map((t) => {
+        if (S.shareFlats(t).indexOf(f) < 0) return '<td class="na">·</td>';
+        const st = S.shareState(t, f);
+        if (st.overdue) restSum += st.rest;
+        const pr = (st.state === 'due' || st.state === 'part') ? S.residentForDate(f, t.share.due || S.isoDate(S.clock.today())) : null;
+        const lab = st.state === 'ok' ? 'Öd.' : st.state === 'part' ? money(st.paid) + ' / ' + money(st.amount) + '<small>kısmi</small>' : st.state === 'due' ? 'Borç' : '–';
+        return '<td><button class="cell ' + (st.state === 'ok' ? 'ok' : st.state === 'part' ? 'part' : st.state === 'due' ? 'due' : 'fut') + (pr ? ' prev' : '') + '" data-act="share-pay" data-task="' + t.id + '" data-flat="' + f.id + '"' + (pr ? ' title="' + prevTag(pr) + ': ' + esc(pr.name || 'isimsiz') + '"' : '') + ' aria-label="Daire ' + esc(f.no) + ' ' + esc(t.title) + '">' + lab + '</button></td>';
+      }).join('');
+      return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + (who(f) ? '<button type="button" class="skname" data-act="flat-info" data-id="' + f.id + '">' + esc(who(f)) + '</button>' : '—') + '</th>' + cells + '<td class="tot ' + (restSum ? 'warn' : '') + '">' + (restSum ? money(restSum) : '—') + '</td></tr>';
+    }).join('') || '<tr><td colspan="' + (tasks.length + 2) + '" class="empty">Eşleşen daire yok.</td></tr>';
+    borcRows = buildRows;
+    const body = !tasks.length
+      ? '<section class="card"><p class="empty">Henüz katkı payı toplanan bir iş yok. <a href="#/isler">İşler</a> sayfasında bir işi açıp “Daire başı katkı payı al” seçeneğini işaretleyin.</p></section>'
+      : '<section class="card"><div class="toolbar"><input type="search" id="borc-q" aria-label="Ara" placeholder="Daire no veya isim ara" value="' + esc(ui.borcSearch || '') + '"></div><div class="scroll"><table class="matrix"><thead><tr><th scope="col">Daire · Sakin</th>' +
+        tasks.map((t) => '<th scope="col" class="shth"><button type="button" class="skname" data-act="task-open" data-id="' + t.id + '">' + esc(t.title) + '</button><small>' + money(t.share.amount) + (t.share.due ? ' · son ' + fmtDate(t.share.due) : '') + '</small></th>').join('') + '<th scope="col">Borç</th></tr></thead><tbody id="borc-body">' + buildRows() + '</tbody></table></div>' +
+        '<div class="legend2"><span><b class="ok">Öd.</b> ödendi</span><span><b class="part">₺ / ₺</b> kısmi ödeme</span><span><b class="due">Borç</b> vadesi geçmiş</span><span><b>–</b> vadesi gelmedi</span><span><b>·</b> kapsam dışı</span></div></section>';
+    return head('Aidat / Borç Takibi', 'Aidat ve işlere bağlı katkı payları · hücreye dokunarak ödeme girin') + tabsHtml('borc') +
+      '<section class="kpis three">' + kp.map((k) => '<div class="kpi"><div class="k-l">' + k[0] + '</div><div class="k-v">' + k[1] + '</div><div class="k-s ' + k[3] + '">' + esc(k[2]) + '</div></div>').join('') + '</section>' + body;
+  }
+  function shareForm(flatId, taskId) {
+    const f = S.flatById(flatId), t = S.taskById(taskId);
+    if (!f || !t || !t.share) return '<p class="muted">Kayıt bulunamadı.</p>';
+    const st = S.shareState(t, f), pays = S.sharePayments(t, f.id).sort((a, b) => (a.date < b.date ? -1 : 1));
+    return '<form data-form="sharepay" data-flat="' + f.id + '" data-task="' + t.id + '"><h2>Daire ' + esc(f.no) + ' · ' + esc(t.title) + '</h2><p class="sub">' + (who(f) ? esc(who(f)) + ' · ' : '') + 'Katkı payı ' + money(st.amount) + (t.share.due ? ' · son ödeme ' + fmtDate(t.share.due) : '') + '</p>' +
+      (st.rest <= 0 ? '<div class="debtbox ok"><span>Tamamı ödenmiş</span><b>' + money(st.paid) + '</b></div>' : '<div class="debtbox"><span>Kalan' + (st.paid > 0 ? ' · ödenen ' + money(st.paid) : '') + '</span><b>' + money(st.rest) + '</b></div>') +
+      (pays.length ? '<div class="histbox"><b>Yapılan ödemeler</b>' + pays.map((x) => '<div class="histrow"><div class="histline"><b>' + money(x.amount) + '</b><span>' + esc(fmtDate(x.date)) + '</span><button type="button" class="histdel" data-act="share-del" data-id="' + x.id + '" data-flat="' + f.id + '" data-task="' + t.id + '">Sil</button></div></div>').join('') + '</div>' : '') +
+      '<div class="two"><label class="f">Ödeme tarihi<input type="date" name="date" required value="' + todayIso() + '"></label><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required value="' + (st.rest > 0 ? esc(String(st.rest).replace('.', ',')) : '') + '"></label></div>' +
+      '<p class="muted">Kısmi ödeme için tutarı düşürün; kalan borç olarak görünür.</p>' +
+      '<div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Kapat</button><button class="btn primary">Ödemeyi kaydet</button></div></form>';
+  }
   let aidatRows = null;
   let prevFlatIds = {};
   const aidatMatch = (f) => {
@@ -478,7 +544,8 @@
     if (!q) return true;
     return (flatText(f) + ' ' + (f.name ? (f.phone || '') : (f.ownerPhone || ''))).toLowerCase().indexOf(q) >= 0;
   };
-  function viewAidat() {
+  function viewAidat() { return ui.aidatTab === 'borc' ? viewBorc() : viewAidatMain(); }
+  function viewAidatMain() {
     const cy = S.clock.today().getFullYear();
     if (!ui.aidatYear) ui.aidatYear = cy;
     const y = ui.aidatYear, months = S.yearMonths(y), paid = S.paidSet(), flats = S.flats();
@@ -489,7 +556,7 @@
     let yearTotal = 0;
     S.txs().forEach((t) => { if (t.type === 'gelir' && t.category === 'Aidat' && t.period && t.period.startsWith(String(y))) yearTotal += Number(t.amount); });
     const rate = ms.expected ? Math.round(ms.paid / ms.expected * 100) : 0;
-    const prevD = mesajRows().filter((r) => r.prev), prevAmt = {};
+    const prevD = prevRows().filter((r) => r.prev), prevAmt = {};
     prevFlatIds = {}; prevD.forEach((r) => { prevFlatIds[r.flat.id] = 1; prevAmt[r.flat.id] = (prevAmt[r.flat.id] || 0) + r.amount; });
     const prevSum = prevD.reduce((a, r) => a + r.amount, 0);
     const kp = [['Bu ay tahsilat oranı', '%' + rate, ms.paid + ' / ' + ms.expected + ' daire ödedi', 'ok'], ['Gecikmiş toplam borç', money(debt), deb.length + ' daire', deb.length ? 'warn' : 'ok'], [y + ' yılı tahsil edilen aidat', money(yearTotal), 'Aylık aidat ' + money(dues), 'muted']];
@@ -515,9 +582,10 @@
     }).join('') || '<tr><td colspan="13" class="empty">Eşleşen daire yok.</td></tr>';
     const rows = buildRows();
     aidatRows = buildRows;
-    return head('Aidat Takibi · ' + y, 'Aylık aidat: ' + money(dues) + ' · hücreye dokunarak ödeme girin', '<select aria-label="Yıl" data-change="aidat-year">' + opts(yearsList().map((v) => [v, v]), y) + '</select>') +
+    return head('Aidat / Borç Takibi · ' + y, 'Aylık aidat: ' + money(dues) + ' · hücreye dokunarak ödeme girin', '<select aria-label="Yıl" data-change="aidat-year">' + opts(yearsList().map((v) => [v, v]), y) + '</select>') +
+      tabsHtml('aidat') +
       '<section class="kpis three">' + kp.map((k) => '<div class="kpi"><div class="k-l">' + k[0] + '</div><div class="k-v">' + k[1] + '</div><div class="k-s ' + k[3] + '">' + esc(k[2]) + '</div></div>').join('') + '</section>' +
-      (prevD.length ? '<section class="prevbox"><h3><span>Önceki sakin / ev sahibinden kalan borçlar</span><b>' + money(prevSum) + '</b></h3>' + prevD.map((r) => '<div class="prow"><span class="no">' + esc(r.flat.no) + '</span><span class="who"><b>' + esc(r.ct.name || 'İsimsiz') + '</b> <span class="ptg">' + prevTag(r.h) + '</span><small>Daire ' + esc(r.flat.no) + (who(r.flat) ? ' · şimdiki: ' + esc(who(r.flat)) : '') + ' · ' + esc(S.periodsLabel(r.late)) + ' · ' + r.late.length + ' ay</small></span><span class="amt warn">' + money(r.amount) + '</span><button type="button" class="btn primary" data-act="pay-open" data-flat="' + r.flat.id + '" data-period="' + r.late[0] + '">Ödeme gir</button><button type="button" class="btn ghost" data-act="prev-msg" data-q="' + esc(r.ct.name || r.flat.no) + '">Mesaj</button></div>').join('') + '</section>' : '') +
+      (prevD.length ? '<section class="prevbox"><h3><span>Önceki sakin / ev sahibinden kalan borçlar</span><b>' + money(prevSum) + '</b></h3>' + prevD.map((r) => '<div class="prow"><span class="no">' + esc(r.flat.no) + '</span><span class="who"><b>' + esc(r.ct.name || 'İsimsiz') + '</b> <span class="ptg">' + prevTag(r.h) + '</span><small>Daire ' + esc(r.flat.no) + (who(r.flat) ? ' · şimdiki: ' + esc(who(r.flat)) : '') + ' · ' + esc(S.periodsLabel(r.late)) + ' · ' + r.late.length + ' ay</small></span><span class="amt warn">' + money(r.amount) + '</span><button type="button" class="btn primary" data-act="pay-open" data-flat="' + r.flat.id + '" data-period="' + r.late[0] + '">Ödeme gir</button></div>').join('') + '</section>' : '') +
       '<section class="card"><div class="toolbar"><input type="search" id="aidat-q" aria-label="Ara" placeholder="Daire no veya isim ara" value="' + esc(ui.aidatSearch || '') + '">' + (prevD.length ? '<button type="button" class="btn ghost prevonly' + (ui.aidatPrevOnly ? ' on' : '') + '" data-act="aidat-prevonly">⚑ Sadece önceki sakin borcu olanlar (' + Object.keys(prevFlatIds).length + ')</button>' : '') + '</div><div class="scroll"><table class="matrix"><thead><tr><th scope="col">Daire · Sakin</th>' + months.map((p) => '<th scope="col" class="' + (p === S.curYm() ? 'curm' : '') + '">' + S.monthShort(p) + '</th>').join('') + '</tr></thead><tbody id="aidat-body">' +
       (rows || '<tr><td colspan="13" class="empty">Önce Daireler bölümünden daire ekleyin.</td></tr>') + '</tbody></table></div>' +
       '<div class="legend2"><span><b class="ok">Öd.</b> ödendi</span><span><b class="due">Borç</b> vadesi geçmiş</span>' + (S.flats().some((f) => (f.history || []).length) ? '<span><b class="due prev">Borç</b> önceki sakinden kalan</span>' : '') + '<span><b>–</b> vadesi gelmedi</span><span><b>·</b> takip dışı</span></div></section>';
@@ -532,13 +600,7 @@
       '<div class="actions">' + (ex ? '<button type="button" class="btn danger" data-act="pay-del" data-id="' + ex.id + '">Ödemeyi sil</button>' : '') + '<span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button><button class="btn primary">' + (ex ? 'Güncelle' : 'Ödendi olarak kaydet') + '</button></div></form>';
   }
 
-  /* ---------- Borçlulara Mesaj ---------- */
-  function mesajPreview() {
-    const st = S.get().settings, deb = S.debtors();
-    const d = deb[0] || { flat: { no: '7', name: 'Mehmet Aksoy' }, late: [S.addMonths(S.curYm(), -1), S.curYm()] };
-    return '<div class="prevlabel">Önizleme · Daire ' + esc(d.flat.no) + '</div><div class="bubble">' + esc(S.fillTemplate(st.template, d.flat, d.late)) + '</div>';
-  }
-  function mesajRows() {
+  function prevRows() {
     const dues = Number(S.get().settings.monthlyDues) || 0, out = [];
     S.debtors().forEach((d) => {
       const f = d.flat, hist = f.history || [], groups = {};
@@ -551,30 +613,7 @@
     });
     return out;
   }
-  const mesajMatch = (d) => {
-    const q = (ui.mesajSearch || '').trim().toLowerCase();
-    if (!q) return true;
-    return (flatText(d.flat) + ' ' + d.ct.name + ' ' + d.ct.phone).toLowerCase().indexOf(q) >= 0;
-  };
-  function mesajListHtml() {
-    const st = S.get().settings, all = mesajRows(), deb = all.filter(mesajMatch);
-    const list = deb.map((d) => {
-      const key = S.sentKey(d.late) + (d.prev ? '|' + d.grp : ''), sent = S.sentFor(d.flat.id, key);
-      const ct = d.ct;
-      const url = S.waUrl(ct.phone, S.fillTemplate(st.template, d.flat, d.late, ct.name));
-      const btn = url ? '<a class="btn primary" data-act="wa" data-id="' + d.flat.id + '" data-grp="' + d.grp + '" href="' + esc(url) + '" target="_blank" rel="noopener">WhatsApp\'ta aç</a>' : '<button class="btn ghost" disabled>Telefon yok</button>';
-      return '<div class="lrow static big"><span class="no warn">' + esc(d.flat.no) + '</span><span class="who"><b>' + esc(ct.name || (d.prev ? prevTag(d.h) : 'Sakin bilgisi yok')) + '</b><small>' + (d.prev ? prevTag(d.h) + ' · ' : (ct.owner ? 'Daire boş · Ev sahibi · ' : '')) + esc(ct.phone || 'telefon yok') + ' · ' + d.late.length + ' ay · ' + esc(S.periodsLabel(d.late)) + '</small>' + (sent ? '<small class="sentmark">Mesaj hazırlandı: ' + fmtDate(sent.date) + '</small>' : '') + '</span><span class="amt warn">' + money(d.amount) + '</span>' + btn + '</div>';
-    }).join('');
-    return list || (all.length ? '<p class="empty">Eşleşen daire yok.</p>' : '<p class="empty">Şu an borcu olan daire yok.</p>');
-  }
-  function viewMesaj() {
-    const st = S.get().settings, deb = mesajRows();
-    return head('Borçlulara Mesaj', 'Mesaj hazırlanır, WhatsApp\'ta açılır, gönder tuşuna siz basarsınız') +
-      '<div class="cols top"><section class="card grow2"><div class="card-h"><b>Borcu olan daireler · ' + deb.length + '</b></div>' + (deb.length ? '<div class="toolbar"><input type="search" id="mesaj-q" aria-label="Ara" placeholder="Daire no veya isim ara" value="' + esc(ui.mesajSearch || '') + '"></div>' : '') + '<div id="mesaj-list">' + mesajListHtml() + '</div></section>' +
-      '<section class="card grow1"><div class="card-h"><b>Mesaj şablonu</b></div><label class="f">Metin<textarea id="tpl" rows="6" data-input="tpl">' + esc(st.template) + '</textarea></label>' +
-      '<p class="hint">Kullanılabilir alanlar: {sakin} {daire} {dönem} {tutar} {apartman}</p><div id="tpl-prev">' + mesajPreview() + '</div>' +
-      '<div class="actions"><button class="btn ghost" data-act="tpl-reset">Varsayılana dön</button></div></section></div>';
-  }
+
 
   /* ---------- Raporlar ---------- */
   const REPORTS = [
@@ -741,7 +780,7 @@
       '<section class="card"><div class="card-h"><b>Uygulamayı cihaza yükle</b></div>' + installCard() + '</section>';
   }
 
-  const VIEWS = { ozet: viewOzet, daireler: viewDaireler, kasa: viewKasa, aidat: viewAidat, isler: viewIsler, mesaj: viewMesaj, raporlar: viewRaporlar, ayarlar: viewAyarlar };
+  const VIEWS = { ozet: viewOzet, daireler: viewDaireler, kasa: viewKasa, aidat: viewAidat, isler: viewIsler, raporlar: viewRaporlar, ayarlar: viewAyarlar };
 
   /* ---------- modal ---------- */
   function openModal(html, o) {
@@ -834,6 +873,9 @@
       const id = form.dataset.id, old = id ? S.taskById(id) : null;
       const status = fd.get('status');
       const data = { title, note: String(fd.get('note')).trim(), priority: fd.get('priority'), status, due: fd.get('due') || '', estimate: S.parseAmount(fd.get('estimate')) || 0, suggestExpense: fd.get('suggestExpense') === 'on' };
+      const shareOn = fd.get('shareOn') === 'on', shAmount = S.parseAmount(fd.get('shareAmount')) || 0;
+      if (shareOn && !(shAmount > 0)) return toast('Katkı payı tutarını yazın.');
+      data.share = shareOn ? { on: true, amount: shAmount, due: fd.get('shareDue') || '', exempt: fd.getAll('exempt') } : (old && old.share ? Object.assign({}, old.share, { on: false }) : null);
       const becameDone = status === 'done' && (!old || old.status !== 'done');
       if (status === 'done') data.doneAt = becameDone ? todayIso() : (old && old.doneAt) || todayIso(); else data.doneAt = '';
       let saved;
@@ -864,8 +906,18 @@
         if (dup && !window.confirm('Bu daire için ' + S.monthLabel(data.period) + ' aidatı zaten ödenmiş görünüyor. Yine de eklensin mi?')) return;
       }
       const id = form.dataset.id;
+      const oldTx = id ? S.txs().find((x) => x.id === id) : null;
+      if (oldTx && oldTx.taskId) { data.flatId = oldTx.flatId; data.taskId = oldTx.taskId; }
       if (id) S.updateTx(id, data); else S.addTx(data);
       closeModal(); render(); toast('Kayıt eklendi');
+    },
+    sharepay(fd, form) {
+      const f = S.flatById(form.dataset.flat), t = S.taskById(form.dataset.task);
+      if (!f || !t) return;
+      const amount = S.parseAmount(fd.get('amount'));
+      if (!(amount > 0)) return toast('Tutarı yazın.');
+      S.addTx({ type: 'gelir', category: 'Katkı payı', flatId: f.id, taskId: t.id, amount, date: fd.get('date'), description: t.title + ' · Daire ' + f.no + ' katkı payı' });
+      closeModal(); render(); toast('Ödeme kaydedildi');
     },
     pay(fd, form) {
       const amount = S.parseAmount(fd.get('amount'));
@@ -902,8 +954,8 @@
     const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     const url = location.href.split('#')[0];
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Apartman Yonetimi//TR', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:aidat-hatirlatma@apartman-yonetimi', 'DTSTAMP:' + stamp,
-      'DTSTART:' + ds + 'T100000', 'DTEND:' + ds + 'T103000', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=' + day, 'SUMMARY:Aidat kontrolü - borçlulara mesaj',
-      'DESCRIPTION:Apartman Yönetimi uygulamasını açıp Borçlulara Mesaj bölümüne bakın. ' + url, 'BEGIN:VALARM', 'TRIGGER:PT0S', 'ACTION:DISPLAY', 'DESCRIPTION:Aidat kontrolü', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      'DTSTART:' + ds + 'T100000', 'DTEND:' + ds + 'T103000', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=' + day, 'SUMMARY:Aidat kontrolü',
+      'DESCRIPTION:Apartman Yönetimi uygulamasını açıp Aidat / Borç Takibi bölümüne bakın. ' + url, 'BEGIN:VALARM', 'TRIGGER:PT0S', 'ACTION:DISPLAY', 'DESCRIPTION:Aidat kontrolü', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   }
   async function acctSwitch() {
     try {
@@ -924,7 +976,7 @@
     'modal-close': () => closeModal(),
     backdrop(el, e) { if (e.target === el && !$('#modal-root').dataset.locked) closeModal(); },
     more() {
-      openModal('<h2>Daha fazla</h2><div class="choices">' + [['isler', 'İşler'], ['mesaj', 'Borçlulara Mesaj'], ['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']].map((n) => '<a class="choice" href="#/' + n[0] + '" data-act="modal-close"><b>' + n[1] + '</b></a>').join('') + '</div>', { noFocus: true });
+      openModal('<h2>Daha fazla</h2><div class="choices">' + [['isler', 'İşler'], ['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']].map((n) => '<a class="choice" href="#/' + n[0] + '" data-act="modal-close"><b>' + n[1] + '</b></a>').join('') + '</div>', { noFocus: true });
     },
     'sync-chip'() { const di = D.state(); if (!di.configured || !di.email) { location.hash = '#/ayarlar'; return; } doSync(true); },
     'drive-connect': async () => {
@@ -983,19 +1035,12 @@
       ui.kasaMonths.sort(); render();
     },
     'kasa-mon-all'() { ui.kasaMonths = []; render(); },
+    'aidat-tab'(el) { ui.aidatTab = el.dataset.v; render(); },
+    'share-pay'(el) { openModal(shareForm(el.dataset.flat, el.dataset.task)); },
+    'share-del'(el) { if (!window.confirm('Bu ödeme kaydı silinsin mi?')) return; S.removeTx(el.dataset.id); render(); openModal(shareForm(el.dataset.flat, el.dataset.task)); toast('Ödeme silindi'); },
     'aidat-prevonly'() { ui.aidatPrevOnly = !ui.aidatPrevOnly; render(); },
-    'prev-msg'(el) { ui.mesajSearch = el.dataset.q; location.hash = '#/mesaj'; },
     'pay-open'(el) { openModal(payForm(el.dataset.flat, el.dataset.period)); },
     'pay-del'(el) { if (window.confirm('Bu ödeme kaydı silinsin mi?')) { S.removeTx(el.dataset.id); closeModal(); render(); toast('Ödeme silindi'); } },
-    wa(el, e) {
-      const d = mesajRows().find((x) => x.flat.id === el.dataset.id && x.grp === (el.dataset.grp || 'cur'));
-      if (!d) return;
-      const key = S.sentKey(d.late) + (d.prev ? '|' + d.grp : ''), prev = S.sentFor(d.flat.id, key);
-      if (prev && !window.confirm('Bu kişiye bu borç için ' + fmtDate(prev.date) + ' tarihinde mesaj hazırlanmıştı. Tekrar açılsın mı?')) { e.preventDefault(); return; }
-      S.logSent(d.flat.id, key);
-      setTimeout(refreshIfIdle, 600);
-    },
-    'tpl-reset'() { S.updateSettings({ template: S.DEFAULT_TEMPLATE }); render(); },
     'rep-pick'(el) { ui.report = el.dataset.v; render(); },
     'rep-save'() { ui.repMenu = !ui.repMenu; render(); },
     'rep-pdf'() { ui.repMenu = false; render(); setTimeout(() => window.print(), 60); },
@@ -1003,6 +1048,7 @@
     'rep-img'() { ui.repMenu = false; render(); setTimeout(saveReportImage, 30); },
   };
   const CHANGES = {
+    'share-toggle'(el) { const x = el.closest('form').querySelector('[data-sec=sharef]'); if (x) x.hidden = !el.checked; },
     'move-role'(el) {
       const v = el.value, form = el.closest('form');
       form.querySelectorAll('[data-sec=new]').forEach((x) => { x.hidden = v === 'Ev boş'; });
@@ -1102,21 +1148,15 @@
     if (f) syncTxForm(f, t);
     const c = t.closest && t.closest('[data-change]');
     if (c && CHANGES[c.dataset.change]) CHANGES[c.dataset.change](c);
-    if (t.id === 'tpl') { S.updateSettings({ template: t.value }); }
   });
   document.addEventListener('input', (e) => {
     const t = e.target;
     if (t.id === 'flat-q') { ui.flatSearch = t.value; $('#flat-list').innerHTML = flatListHtml(); }
+    else if (t.id === 'borc-q') { ui.borcSearch = t.value; if (borcRows) $('#borc-body').innerHTML = borcRows(); }
     else if (t.id === 'aidat-q') { ui.aidatSearch = t.value; if (aidatRows) $('#aidat-body').innerHTML = aidatRows(); }
-    else if (t.id === 'mesaj-q') { ui.mesajSearch = t.value; $('#mesaj-list').innerHTML = mesajListHtml(); }
     else if (t.id === 'task-q') { ui.taskSearch = t.value; $('#task-list').innerHTML = taskListHtml(); }
     else if (t.id === 'kasa-q') { ui.kasaSearch = t.value; $('#kasa-list').innerHTML = kasaListHtml(); }
-    else if (t.id === 'tpl') { $('#tpl-prev').innerHTML = mesajPreviewWith(t.value); }
   });
-  function mesajPreviewWith(tpl) {
-    const d = S.debtors()[0] || { flat: { no: '7', name: 'Mehmet Aksoy' }, late: [S.addMonths(S.curYm(), -1), S.curYm()] };
-    return '<div class="prevlabel">Önizleme · Daire ' + esc(d.flat.no) + '</div><div class="bubble">' + esc(S.fillTemplate(tpl, d.flat, d.late)) + '</div>';
-  }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && $('#modal-root').firstChild && !$('#modal-root').dataset.locked) closeModal();
   });
