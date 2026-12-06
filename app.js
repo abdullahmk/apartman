@@ -243,6 +243,20 @@
       chips.map((c) => '<button class="pill' + (ui.flatFilter === c[0] ? ' on' : '') + '" data-act="flat-filter" data-v="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
       '<div id="flat-list">' + flatListHtml() + '</div></section>';
   }
+  function infoCard(f) {
+    const dues = Number(S.get().settings.monthlyDues) || 0, paid = S.paidSet(), late = S.flatLate(f, paid), ct = S.contactOf(f);
+    const row = (l, v) => (v ? '<dt>' + l + '</dt><dd>' + v + '</dd>' : '');
+    const tel = (n) => (n ? '<a href="tel:' + esc(String(n).replace(/[^\d+]/g, '')) + '">' + esc(n) + '</a>' : '');
+    const wa = S.waUrl(ct.phone, '');
+    const sub = [f.moveIn ? 'Giriş: ' + fmtDate(f.moveIn) : '', 'Aidat: ' + money(dues) + ' / ay'].filter(Boolean).join(' · ');
+    return '<div class="infocard"><div class="infoh"><span class="infono">' + esc(f.no) + '</span><div><b>' + esc(ct.name || 'Sakin bilgisi yok') + (f.name ? ' <span class="chip">' + esc(f.role) + '</span>' : (ct.owner ? ' <span class="chip">Daire boş · Ev sahibi</span>' : '')) + '</b><small>' + esc(sub) + '</small></div></div>' +
+      (late.length ? '<div class="debtbox"><span>Güncel borç · ' + late.length + ' ay · ' + esc(S.periodsLabel(late)) + '</span><b>' + money(late.length * dues) + '</b></div>' : '') +
+      '<dl class="infodl">' + row('Meslek', f.name ? esc(f.job) : '') + row('Telefon', tel(ct.phone)) + row('Plaka', esc(f.plate)) +
+      (f.name && (f.ownerName || f.ownerPhone) ? row('Ev sahibi', esc(f.ownerName || '') + (f.ownerPhone ? ' · ' + esc(f.ownerPhone) : '')) : '') +
+      row('Acil durum', esc(f.emergencyName || '') + (f.emergencyPhone ? ' · ' + esc(f.emergencyPhone) : '')) + row('Not', esc(f.note)) + '</dl>' +
+      '<div class="actions wrapact">' + (ct.phone ? '<a class="btn primary" href="tel:' + esc(String(ct.phone).replace(/[^\d+]/g, '')) + '">Ara</a>' : '') + (wa ? '<a class="btn ghost" href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') +
+      '<a class="btn ghost" href="#/raporlar" data-act="flat-statement" data-id="' + f.id + '">Hesap ekstresi</a><button type="button" class="btn ghost" data-act="flat-open" data-id="' + f.id + '">Düzenle</button></div></div>';
+  }
   function moveForm(f) {
     const today = S.isoDate(S.clock.today());
     const fld = (label, name, val, extra) => '<label class="f">' + label + '<input name="' + name + '" value="' + esc(val || '') + '" ' + (extra || '') + '></label>';
@@ -268,14 +282,17 @@
     const late = isNew ? [] : S.flatLate(f, paid);
     const dues = Number(S.get().settings.monthlyDues) || 0;
     const fld = (label, name, val, extra) => '<label class="f">' + label + '<input name="' + name + '" value="' + esc(val || '') + '" ' + (extra || '') + '></label>';
+    const stat = isNew ? (f.role || 'Ev sahibi') : (!f.name ? 'Ev boş' : f.role === 'Kiracı' ? 'Kiracı' : 'Ev sahibi');
+    const hd = (c) => (c ? ' hidden' : '');
     return '<form data-form="flat" data-id="' + (f.id || '') + '"><h2>' + (isNew ? 'Yeni daire' : 'Daire ' + esc(f.no)) + '</h2>' +
       (late.length ? '<div class="debtbox"><span>Güncel borç · ' + late.length + ' ay</span><b>' + money(late.length * dues) + '</b></div>' : '') +
-      '<div class="two">' + fld('Daire no', 'no', f.no, 'required') + '<label class="f">Statü<select name="role"><option' + (f.role === 'Ev sahibi' ? ' selected' : '') + '>Ev sahibi</option><option' + (f.role === 'Kiracı' ? ' selected' : '') + '>Kiracı</option></select></label></div>' +
-      fld('Sakin adı soyadı', 'name', f.name) +
-      '<div class="two">' + fld('Telefon', 'phone', f.phone, 'type="tel" inputmode="tel"') + fld('E-posta', 'email', f.email, 'type="email"') + '</div>' +
-      fld('Araç plakası', 'plate', f.plate) +
-      '<div class="two">' + '<label class="f">Giriş tarihi<input type="date" name="moveIn" value="' + esc(f.moveIn || '') + '"></label>' + '<label class="f">Aidat başlangıç ayı<input type="month" name="startMonth" value="' + esc(f.startMonth || '') + '"></label></div>' +
-      '<div class="two">' + fld('Ev sahibi (kiracıysa)', 'ownerName', f.ownerName) + fld('Ev sahibi telefonu', 'ownerPhone', f.ownerPhone, 'type="tel" inputmode="tel"') + '</div>' +
+      '<div class="two">' + fld('Daire no', 'no', f.no, 'required') + '<label class="f">Statü<select name="role" data-change="flat-role"><option' + (stat === 'Ev sahibi' ? ' selected' : '') + '>Ev sahibi</option><option' + (stat === 'Kiracı' ? ' selected' : '') + '>Kiracı</option><option' + (stat === 'Ev boş' ? ' selected' : '') + '>Ev boş</option></select></label></div>' +
+      '<div data-sec="res"' + hd(stat === 'Ev boş') + '>' + fld('Sakin adı soyadı', 'name', f.name) +
+      fld('Meslek', 'job', f.job) +
+      fld('Telefon', 'phone', f.phone, 'type="tel" inputmode="tel"') +
+      fld('Araç plakası', 'plate', f.plate) + '</div>' +
+      '<div class="two">' + '<label class="f" data-sec="res"' + hd(stat === 'Ev boş') + '>Giriş tarihi<input type="date" name="moveIn" value="' + esc(f.moveIn || '') + '"></label>' + '<label class="f">Aidat başlangıç ayı<input type="month" name="startMonth" value="' + esc(f.startMonth || '') + '"></label></div>' +
+      '<div class="two" data-sec="own"' + hd(stat === 'Ev sahibi') + '>' + fld('Ev sahibi adı soyadı', 'ownerName', f.ownerName) + fld('Ev sahibi telefonu', 'ownerPhone', f.ownerPhone, 'type="tel" inputmode="tel"') + '</div>' +
       '<div class="two">' + fld('Acil durum kişisi', 'emergencyName', f.emergencyName) + fld('Acil durum telefonu', 'emergencyPhone', f.emergencyPhone, 'type="tel" inputmode="tel"') + '</div>' +
       '<label class="f">Not<textarea name="note" rows="2">' + esc(f.note || '') + '</textarea></label>' +
       (isNew ? '' : '<div class="histbox"><div class="histh"><b>Sakin geçmişi</b><span class="histbtns"><button type="button" class="btn ghost" data-act="hist-add" data-id="' + f.id + '">Önceki kişi ekle</button><button type="button" class="btn ghost" data-act="flat-change" data-id="' + f.id + '">Sakin değişti</button></span></div>' +
@@ -333,7 +350,7 @@
       : '';
     return modeSel + more + chips;
   }
-  const flatText = (f) => (f ? f.no + ' ' + (f.name || '') + ' ' + (f.ownerName || '') : '');
+  const flatText = (f) => (f ? f.no + ' ' + (f.name || '') + ' ' + (f.ownerName || '') + ' ' + (f.job || '') : '');
   function kasaFiltered() {
     const q = ui.kasaSearch.trim().toLowerCase();
     return S.txs().filter((t) => {
@@ -485,7 +502,7 @@
       const late = S.flatLate(f, paid), prevN = late.filter((p) => S.residentFor(f, p)).length, curN = late.length - prevN;
       const pg = []; late.forEach((p) => { const r = S.residentFor(f, p); if (!r) return; let g = pg.find((x) => x.r === r); if (!g) pg.push(g = { r, n: 0 }); g.n++; });
       const split = prevN ? '<small class="split">' + pg.map((g) => esc(g.r.name || 'Önceki sakin') + ': ' + g.n + ' ay (' + money(g.n * dues) + ')').join(' · ') + (curN ? ' · ' + esc(who(f) || 'Şimdiki') + ': ' + curN + ' ay (' + money(curN * dues) + ')' : '') + '</small>' : '';
-      return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + (who(f) ? esc(who(f)) : '—') + split + '</th>' + cells + '</tr>';
+      return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + (who(f) ? '<button type="button" class="skname" data-act="flat-info" data-id="' + f.id + '">' + esc(who(f)) + '</button>' : '—') + split + '</th>' + cells + '</tr>';
     }).join('') || '<tr><td colspan="13" class="empty">Eşleşen daire yok.</td></tr>';
     const rows = buildRows();
     aidatRows = buildRows;
@@ -709,6 +726,8 @@
       '<div class="actions"><button class="btn primary" data-act="export">Devir dosyası oluştur</button><label class="btn ghost filebtn">Devir dosyasından yükle<input type="file" accept=".json,application/json" data-change="import" hidden></label></div></section></div>' +
       '<section class="card"><div class="card-h"><b>Gelir – gider kayıtlarını değiştir</b></div><p class="hint">Excel\'den hazırlanan kayıt dosyası, mevcut tüm gelir-gider kayıtlarının yerine geçer. Daire ve sakin bilgilerine dokunulmaz. Eski kayıtlar silinmiş olarak işaretlenir ve yedeklenir.</p>' +
       '<div class="actions"><label class="btn ghost filebtn">Kayıt dosyasından yükle<input type="file" accept=".json,application/json" data-change="import-kasa" hidden></label></div></section>' +
+      '<section class="card"><div class="card-h"><b>Yedek</b></div><p class="hint">Daireler, sakinler, sakin geçmişi, gelir-gider, aidat ödemeleri, işler ve ayarların tamamını tek dosya olarak indirir. Dosyayı saklayabilir ya da istatistik/inceleme için paylaşabilirsiniz.</p>' +
+      '<div class="actions"><button class="btn primary" data-act="backup-dl">Yedek indir</button></div></section>' +
       '<section class="card"><div class="card-h"><b>Uygulamayı cihaza yükle</b></div>' + installCard() + '</section>';
   }
 
@@ -784,7 +803,16 @@
       const no = String(fd.get('no')).trim();
       if (!no) return toast('Daire numarasını yazın.');
       if (S.flats().some((f) => f.no === no && f.id !== id)) return toast('Bu numarada başka bir daire var.');
-      const data = { no, role: fd.get('role'), name: String(fd.get('name')).trim(), phone: String(fd.get('phone')).trim(), email: String(fd.get('email')).trim(), plate: String(fd.get('plate')).trim(), moveIn: fd.get('moveIn') || '', startMonth: fd.get('startMonth') || '', ownerName: String(fd.get('ownerName')).trim(), ownerPhone: String(fd.get('ownerPhone')).trim(), emergencyName: String(fd.get('emergencyName')).trim(), emergencyPhone: String(fd.get('emergencyPhone')).trim(), note: String(fd.get('note')).trim(), noDues: fd.get('noDues') === 'on' };
+      const stRole = fd.get('role'), old = id ? S.flatById(id) : null;
+      const data = { no, role: stRole === 'Kiracı' ? 'Kiracı' : 'Ev sahibi', name: String(fd.get('name')).trim(), phone: String(fd.get('phone')).trim(), plate: String(fd.get('plate')).trim(), job: String(fd.get('job') || '').trim(), moveIn: fd.get('moveIn') || '', startMonth: fd.get('startMonth') || '', ownerName: String(fd.get('ownerName')).trim(), ownerPhone: String(fd.get('ownerPhone')).trim(), emergencyName: String(fd.get('emergencyName')).trim(), emergencyPhone: String(fd.get('emergencyPhone')).trim(), note: String(fd.get('note')).trim(), noDues: fd.get('noDues') === 'on' };
+      if (stRole === 'Ev sahibi') { data.ownerName = ''; data.ownerPhone = ''; }
+      if (stRole === 'Ev boş') {
+        if (old && (old.name || old.phone)) {
+          const dues = Number(S.get().settings.monthlyDues) || 0;
+          data.history = (old.history || []).concat([{ name: old.name || '', role: old.role || '', phone: old.phone || '', plate: old.plate || '', from: old.moveIn || '', to: S.isoDate(S.clock.today()), debt: old.noDues ? 0 : S.flatLate(old, S.paidSet()).length * dues }]);
+        }
+        Object.assign(data, { name: '', phone: '', plate: '', job: '', moveIn: '' });
+      }
       undoPush(id, id ? 'Daire ' + no + ' düzenlemesi' : 'Daire ' + no + ' ekleme');
       if (id) S.updateFlat(id, data); else undoNewId(S.addFlat(data).id);
       closeModal(); render(); toast('Daire kaydedildi', ['Geri al', 'flat-undo']);
@@ -900,8 +928,10 @@
     theme(el) { setTheme(el.dataset.v); render(); },
     install: async () => { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; render(); } },
     ics() { downloadFile('aidat-hatirlatma.ics', icsText(), 'text/calendar'); toast('Takvim dosyası indirildi; açıp takvime ekleyin.'); },
+    'backup-dl'() { downloadFile('apartman-yedek-' + S.isoDate(S.clock.today()) + '.json', S.exportData(), 'application/json'); toast('Yedek dosyası indirildi.'); },
     export() { downloadFile('apartman-devir-' + S.isoDate(S.clock.today()) + '.json', S.exportData(), 'application/json'); toast('Devir dosyası oluşturuldu.'); },
     'flat-change'(el) { openModal(moveForm(S.flatById(el.dataset.id))); },
+    'flat-info'(el) { const f = S.flatById(el.dataset.id); if (f) openModal(infoCard(f), { noFocus: true }); },
     'flat-open'(el) { openModal(flatForm(S.flatById(el.dataset.id))); },
     'flat-new'() { const n = S.flats().length + 1; openModal(flatForm({ no: String(n), role: 'Ev sahibi' })); },
     'flat-filter'(el) { ui.flatFilter = el.dataset.v; render(); },
@@ -960,6 +990,11 @@
     'rep-img'() { ui.repMenu = false; render(); setTimeout(saveReportImage, 30); },
   };
   const CHANGES = {
+    'flat-role'(el) {
+      const v = el.value, form = el.closest('form');
+      form.querySelectorAll('[data-sec=res]').forEach((x) => { x.hidden = v === 'Ev boş'; });
+      form.querySelectorAll('[data-sec=own]').forEach((x) => { x.hidden = v === 'Ev sahibi'; });
+    },
     'kasa-month'(el) { ui.kasaMonth = el.value; render(); },
     'kasa-mode'(el) { ui.kasaMode = el.value; render(); },
     'kasa-year'(el) { ui.kasaYear = Number(el.value); render(); },

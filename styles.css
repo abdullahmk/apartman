@@ -286,3 +286,11 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
 @media print { :root .paper .pv { background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(154,52,18,.22) 3px 4.5px) !important; } }
 .paper .pnote { display: block; color: var(--p-due); font-size: 10px; margin-top: 1px; }
 .paper .ptag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: rgba(217,119,6,.18); color: var(--p-due); font-size: 11px; font-weight: 600; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+.skname { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--link); text-decoration: underline dotted; cursor: pointer; text-align: left; }
+.infoh { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding-right: 28px; }
+.infono { width: 44px; height: 44px; border-radius: 10px; background: var(--cell-ok-bg); color: var(--cell-ok); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; flex: none; }
+.infoh b { display: block; font-size: 16px; } .infoh small { color: var(--muted); }
+.infodl { display: grid; grid-template-columns: 96px 1fr; gap: 7px 10px; margin: 12px 0; }
+.infodl dt { color: var(--muted); } .infodl dd { margin: 0; word-break: break-word; } .infodl a { color: inherit; }
+.wrapact { flex-wrap: wrap; gap: 8px; }
