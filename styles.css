@@ -327,3 +327,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
 .sbar { height: 8px; border-radius: 6px; background: var(--surface2); overflow: hidden; margin-top: 6px; } .sbar i { display: block; height: 100%; background: var(--accent); }
 .exempt { margin: 8px 0; } .exempt summary { cursor: pointer; font-size: 13px; color: var(--muted); }
 .exgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin-top: 6px; }
+/* Borçlar tablosu: az iş olsa da sütunlar geniş olmasın */
+.matrix.borcm { width: auto; min-width: 0; }
+.matrix.borcm th.shth { width: 104px; min-width: 104px; max-width: 104px; }
+.matrix.borcm .cell { width: 96px; min-width: 0; }
+.matrix.borcm td { padding: 3px 4px; }

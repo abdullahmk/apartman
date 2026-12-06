@@ -266,13 +266,19 @@
     fl.forEach((f) => { const st = shareState(t, f); collected += st.paid; if (st.rest <= 0) paidN++; else if (st.overdue) { debtN++; debt += st.rest; } });
     return { n: fl.length, target: fl.length * (Number(t.share.amount) || 0), collected, paidN, debtN, debt };
   }
-  function shareDebts() {
+  function shareDebts(all) {
     const out = [];
     shareTasks().forEach((t) => shareFlats(t).forEach((f) => {
       const st = shareState(t, f);
-      if (st.rest > 0 && st.overdue) out.push({ task: t, flat: f, rest: st.rest, amount: st.amount, paid: st.paid, h: residentForDate(f, shareDate(t)) });
+      if (st.rest > 0 && (st.overdue || (all && residentForDate(f, shareDate(t))))) out.push({ task: t, flat: f, rest: st.rest, amount: st.amount, paid: st.paid, h: residentForDate(f, shareDate(t)) });
     }));
     return out;
+  }
+  /* geçmiş aylar: şimdiki sakin / önceki kişiler */
+  function lateSplit(f, paid) {
+    const late = flatLate(f, paid), cur = [], prev = {};
+    late.forEach((p) => { const r = residentFor(f, p); if (r) { const i = f.history.indexOf(r); (prev[i] = prev[i] || { h: r, late: [] }).late.push(p); } else cur.push(p); });
+    return { cur, prev: Object.keys(prev).map((k) => prev[k]) };
   }
   function debtors() {
     const paid = paidSet();
@@ -411,7 +417,7 @@
     get, meta, setMeta, markSynced, onChange, serialize, merge, replaceData, backupLocal, normalize,
     residentFor, residentForDate, shareTasks, shareDate, shareFlats, sharePayments, sharePaid, shareState, shareSummary, shareDebts, updateSettings, setup, addFlat, updateFlat, removeFlat, flats, flatById,
     addTx, updateTx, removeTx, txs, addTask, updateTask, removeTask, tasks, taskById,
-    dueDate, isOverdue, paidSet, flatStart, flatLate, debtors, monthSummary, balance, lastMonths, yearMonths, categoryTotals,
+    dueDate, isOverdue, paidSet, flatStart, flatLate, lateSplit, debtors, monthSummary, balance, lastMonths, yearMonths, categoryTotals,
     periodsLabel, contactOf, fillTemplate, normalizePhone, waUrl, sentKey, sentFor, logSent,
     exportData, importData,
   };

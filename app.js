@@ -229,7 +229,7 @@
     if (!rows.length) return '<p class="empty">Eşleşen daire yok.</p>';
     return rows.map((r) => {
       const f = r.f;
-      const chip = f.noDues ? '<span class="chip muted">Muaf</span>' : r.late.length ? '<span class="chip warn">' + r.late.length + ' ay borç</span>' : '<span class="chip ok">Güncel</span>';
+      const chip = f.noDues ? '<span class="chip muted">Muaf</span>' : r.late.length ? (() => { const ls = S.lateSplit(r.f, paid); return (ls.cur.length ? '<span class="chip warn">' + ls.cur.length + ' ay borç</span>' : '') + (r.late.length - ls.cur.length ? '<span class="chip warn">önceki: ' + (r.late.length - ls.cur.length) + ' ay</span>' : ''); })() : '<span class="chip ok">Güncel</span>';
       return '<button class="lrow flatrow" data-act="flat-open" data-id="' + f.id + '"><span class="no">' + esc(f.no) + '</span>' + (f.name ? '<span class="who"><b>' + esc(f.name) + '</b><small>' + esc(f.role) + ' · ' + esc(f.phone || 'telefon yok') + '</small>' + prevResLine(f) + '</span>' : '<span class="who"><b>' + esc(f.ownerName || 'Sakin bilgisi yok') + '</b><small>Daire boş' + (f.ownerName || f.ownerPhone ? ' · Ev sahibi · ' + esc(f.ownerPhone || 'telefon yok') : '') + '</small>' + prevResLine(f) + '</span>') + chip + '</button>';
     }).join('');
   }
@@ -246,13 +246,13 @@
       '<div id="flat-list">' + flatListHtml() + '</div></section>';
   }
   function infoCard(f) {
-    const dues = Number(S.get().settings.monthlyDues) || 0, paid = S.paidSet(), late = S.flatLate(f, paid), ct = S.contactOf(f);
+    const dues = Number(S.get().settings.monthlyDues) || 0, paid = S.paidSet(), late = S.flatLate(f, paid), ls = S.lateSplit(f, paid), ct = S.contactOf(f);
     const row = (l, v) => (v ? '<dt>' + l + '</dt><dd>' + v + '</dd>' : '');
     const tel = (n) => (n ? '<a href="tel:' + esc(String(n).replace(/[^\d+]/g, '')) + '">' + esc(n) + '</a>' : '');
     const wa = S.waUrl(ct.phone, '');
     const sub = [f.moveIn ? 'Giriş: ' + fmtDate(f.moveIn) : '', 'Aidat: ' + money(dues) + ' / ay'].filter(Boolean).join(' · ');
     return '<div class="infocard"><div class="infoh"><span class="infono">' + esc(f.no) + '</span><div><b>' + esc(ct.name || 'Sakin bilgisi yok') + (f.name ? ' <span class="chip">' + esc(f.role) + '</span>' : (ct.owner ? ' <span class="chip">Daire boş · Ev sahibi</span>' : '')) + '</b><small>' + esc(sub) + '</small></div></div>' +
-      (late.length ? '<div class="debtbox"><span>Güncel borç · ' + late.length + ' ay · ' + esc(S.periodsLabel(late)) + '</span><b>' + money(late.length * dues) + '</b></div>' : '') +
+      (ls.cur.length ? '<div class="debtbox"><span>Güncel borç · ' + ls.cur.length + ' ay · ' + esc(S.periodsLabel(ls.cur)) + '</span><b>' + money(ls.cur.length * dues) + '</b></div>' : '') + ls.prev.map((g) => '<div class="debtbox prevd"><span>' + prevTag(g.h) + ': ' + esc(g.h.name || 'isimsiz') + ' · ' + g.late.length + ' ay · ' + esc(S.periodsLabel(g.late)) + '</span><b>' + money(g.late.length * dues) + '</b></div>').join('') +
       '<dl class="infodl">' + row('Meslek', f.name ? esc(f.job) : '') + row('Telefon', tel(ct.phone)) + row('Plaka', esc(f.plate)) +
       (f.name && (f.ownerName || f.ownerPhone) ? row('Ev sahibi', esc(f.ownerName || '') + (f.ownerPhone ? ' · ' + esc(f.ownerPhone) : '')) : '') +
       row('Acil durum', esc(f.emergencyName || '') + (f.emergencyPhone ? ' · ' + esc(f.emergencyPhone) : '')) + row('Not', esc(f.note)) + '</dl>' +
@@ -282,13 +282,13 @@
   function flatForm(f) {
     const isNew = !f.id;
     const paid = S.paidSet();
-    const late = isNew ? [] : S.flatLate(f, paid);
+    const late = isNew ? [] : S.flatLate(f, paid), ls = isNew ? { cur: [], prev: [] } : S.lateSplit(f, paid);
     const dues = Number(S.get().settings.monthlyDues) || 0;
     const fld = (label, name, val, extra) => '<label class="f">' + label + '<input name="' + name + '" value="' + esc(val || '') + '" ' + (extra || '') + '></label>';
     const stat = isNew ? (f.role || 'Ev sahibi') : (!f.name ? 'Ev boş' : f.role === 'Kiracı' ? 'Kiracı' : 'Ev sahibi');
     const hd = (c) => (c ? ' hidden' : '');
     return '<form data-form="flat" data-id="' + (f.id || '') + '"><h2>' + (isNew ? 'Yeni daire' : 'Daire ' + esc(f.no)) + '</h2>' +
-      (late.length ? '<div class="debtbox"><span>Güncel borç · ' + late.length + ' ay</span><b>' + money(late.length * dues) + '</b></div>' : '') +
+      (ls.cur.length ? '<div class="debtbox"><span>Güncel borç · ' + ls.cur.length + ' ay</span><b>' + money(ls.cur.length * dues) + '</b></div>' : '') + ls.prev.map((g) => '<div class="debtbox prevd"><span>' + prevTag(g.h) + ': ' + esc(g.h.name || 'isimsiz') + ' · ' + g.late.length + ' ay</span><b>' + money(g.late.length * dues) + '</b></div>').join('') +
       '<div class="two">' + fld('Daire no', 'no', f.no, 'required') + '<label class="f">Statü<select name="role" data-change="flat-role"><option' + (stat === 'Ev sahibi' ? ' selected' : '') + '>Ev sahibi</option><option' + (stat === 'Kiracı' ? ' selected' : '') + '>Kiracı</option><option' + (stat === 'Ev boş' ? ' selected' : '') + '>Ev boş</option></select></label></div>' +
       '<div data-sec="res"' + hd(stat === 'Ev boş') + '>' + fld('Sakin adı soyadı', 'name', f.name) +
       fld('Meslek', 'job', f.job) +
@@ -520,10 +520,10 @@
     borcRows = buildRows;
     const body = !tasks.length
       ? '<section class="card"><p class="empty">Henüz katkı payı toplanan bir iş yok. <a href="#/isler">İşler</a> sayfasında bir işi açıp “Daire başı katkı payı al” seçeneğini işaretleyin.</p></section>'
-      : '<section class="card"><div class="toolbar"><input type="search" id="borc-q" aria-label="Ara" placeholder="Daire no veya isim ara" value="' + esc(ui.borcSearch || '') + '"></div><div class="scroll"><table class="matrix"><thead><tr><th scope="col">Daire · Sakin</th>' +
+      : '<section class="card"><div class="toolbar"><input type="search" id="borc-q" aria-label="Ara" placeholder="Daire no veya isim ara" value="' + esc(ui.borcSearch || '') + '"></div><div class="scroll"><table class="matrix borcm"><thead><tr><th scope="col">Daire · Sakin</th>' +
         tasks.map((t) => '<th scope="col" class="shth"><button type="button" class="skname" data-act="task-open" data-id="' + t.id + '">' + esc(t.title) + '</button><small>' + money(t.share.amount) + (t.share.due ? ' · son ' + fmtDate(t.share.due) : '') + '</small></th>').join('') + '<th scope="col">Borç</th></tr></thead><tbody id="borc-body">' + buildRows() + '</tbody></table></div>' +
         '<div class="legend2"><span><b class="ok">Öd.</b> ödendi</span><span><b class="part">₺ / ₺</b> kısmi ödeme</span><span><b class="due">Borç</b> vadesi geçmiş</span><span><b>–</b> vadesi gelmedi</span><span><b>·</b> kapsam dışı</span></div></section>';
-    const prevS = sd.filter((d) => d.h), prevSum = prevS.reduce((a, d) => a + d.rest, 0);
+    const prevS = S.shareDebts(true).filter((d) => d.h), prevSum = prevS.reduce((a, d) => a + d.rest, 0);
     const prevBox = prevS.length ? '<section class="prevbox"><h3><span>Önceki sakin / ev sahibinden kalan katkı payı borçları</span><b>' + money(prevSum) + '</b></h3>' + prevS.map((d) => '<div class="prow"><span class="no">' + esc(d.flat.no) + '</span><span class="who"><b>' + esc(d.h.name || 'İsimsiz') + '</b> <span class="ptg">' + prevTag(d.h) + '</span><small>Daire ' + esc(d.flat.no) + (who(d.flat) ? ' · şimdiki: ' + esc(who(d.flat)) : '') + ' · ' + esc(d.task.title) + (d.paid > 0 ? ' · ödenen ' + money(d.paid) : '') + '</small></span><span class="amt warn">' + money(d.rest) + '</span><button type="button" class="btn primary" data-act="share-pay" data-task="' + d.task.id + '" data-flat="' + d.flat.id + '">Ödeme gir</button></div>').join('') + '</section>' : '';
     return head('Aidat / Borç', 'Aidat ve işlere bağlı katkı payları · hücreye dokunarak ödeme girin') + tabsHtml('borc') +
       '<section class="kpis three">' + kp.map((k) => '<div class="kpi"><div class="k-l">' + k[0] + '</div><div class="k-v">' + k[1] + '</div><div class="k-s ' + k[3] + '">' + esc(k[2]) + '</div></div>').join('') + '</section>' + prevBox + body;
