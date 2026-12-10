@@ -54,9 +54,12 @@
           const rows = S.monthsBetween(S.flatStart(f), cur).reverse().map((per) => {
             const t = txs.find((x) => x.type === 'gelir' && x.category === 'Aidat' && x.flatId === f.id && x.period === per);
             if (t) { od += Number(t.amount); return { p: per, label: S.monthLabel(per), state: 'ok', date: t.date, amount: Number(t.amount) }; }
-            if (S.isOverdue(per)) { br += dues; return { p: per, label: S.monthLabel(per), state: 'due', amount: dues, prev: prevOf(S.residentFor(f, per)) }; }
+            if (S.isOverdue(per)) {
+              if (prevOf(S.residentFor(f, per))) return null;   // önceki ev sahibi / kiracıdan kalan borç sakin ekranında gösterilmez
+              br += dues; return { p: per, label: S.monthLabel(per), state: 'due', amount: dues };
+            }
             return { p: per, label: S.monthLabel(per), state: 'fut', amount: dues };
-          });
+          }).filter(Boolean);
           o.aidat = { muaf: false, rows, odenen: od, borc: br };
         }
       }
@@ -189,8 +192,9 @@
       if (a.muaf) return '<p class="muted">Bu daire aidat takibi dışındadır.</p>';
       const cc = canClaim() && !b.ow;
       const head = [['Dönem'], ['Durum'], ['Ödeme tarihi'], ['Tutar', 1]];
-      return '<div class="rs-kpis"><div><small>Ödenen aidat</small><b>' + money(a.odenen) + '</b></div><div><small>Güncel borç</small><b class="' + (a.borc ? 'warn' : '') + '">' + money(a.borc) + '</b></div></div>' +
-        table(head, a.rows.map((r) => {
+      const rows0 = a.rows.filter((r) => !(r.state === 'due' && r.prev)), borc = rows0.reduce((x, r) => x + (r.state === 'due' ? Number(r.amount) || 0 : 0), 0);
+      return '<div class="rs-kpis"><div><small>Ödenen aidat</small><b>' + money(a.odenen) + '</b></div><div><small>Güncel borç</small><b class="' + (borc ? 'warn' : '') + '">' + money(borc) + '</b></div></div>' +
+        table(head, rows0.map((r) => {
           const act = cc && r.state === 'due' && !r.prev ? '<div class="rs-act">' + claimCell('aidat', r.p, 'Aidat · ' + r.label, r.amount) + '</div>' : '';
           return [esc(r.label), (r.state === 'ok' ? chip('ok', 'Ödendi') : r.state === 'due' ? chip('warn', 'Borç') + prevNote(r.prev) : chip('', 'Vadesi gelmedi')) + act, r.date ? fmtD(r.date) : '—', money(r.amount)];
         }));
