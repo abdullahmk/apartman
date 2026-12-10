@@ -392,3 +392,7 @@ body.rs-mode #app { display: block; }
 .rs-act small { display: block; }
 .lrow.uoff .who > b, .lrow.uoff .who > small { opacity: .6; }
 .lrow.uoff .who > small.warn { opacity: 1; }
+.wrapurl, .infodl dd { overflow-wrap: anywhere; word-break: break-word; }
+.srv-status { min-height: 1.4em; margin: 8px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.srv-status.ok { color: var(--in); }
+.srv-status.err { color: var(--danger); }

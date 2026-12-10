@@ -28,9 +28,10 @@
     const to = ctl ? setTimeout(() => ctl.abort(), 30000) : 0;
     try {
       const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow', signal: ctl ? ctl.signal : undefined });
-      const j = await r.json();
-      return j && typeof j === 'object' ? j : { ok: false, error: 'net' };
-    } catch (e) { return { ok: false, error: 'net' }; } finally { if (to) clearTimeout(to); }
+      let j = null;
+      try { j = await r.json(); } catch (e) { return { ok: false, error: 'parse' }; }
+      return j && typeof j === 'object' ? j : { ok: false, error: 'parse' };
+    } catch (e) { return { ok: false, error: e && e.name === 'AbortError' ? 'timeout' : 'net' }; } finally { if (to) clearTimeout(to); }
   }
 
   /* ---------- yönetici tarafı: bir kullanıcının bölümünü hazırla ---------- */
@@ -101,6 +102,8 @@
     limit: 'En fazla 3 açık talebiniz olabilir. Mevcut taleplerden biri sonuçlanınca yenisini gönderebilirsiniz.',
     weak: 'Yeni şifre çok kısa.',
     server: 'Sunucu hatası. Biraz sonra tekrar deneyin.',
+    parse: 'Sunucudan geçersiz yanıt geldi. Biraz sonra tekrar deneyin.',
+    timeout: 'Sunucu yanıt vermedi. Biraz sonra tekrar deneyin.',
   };
   const errText = (r) => ERR[r && r.error] || ERR.server;
 

@@ -838,6 +838,7 @@
       srv.sig = sig; srv.err = '';
       sent.forEach((x) => { const u = S.userById(x[0]); if (u && u.pv === x[1]) S.updateUser(u.id, { pv: '' }); });
     } else srv.err = r.error === 'auth' ? 'Sunucu anahtarı uyuşmuyor' : 'Sunucuya ulaşılamadı';
+    srv.lastPush = r;
     return r.ok;
   }
   function srvSchedule() { if (!srvCfg().on) return; clearTimeout(srv.timer); srv.timer = setTimeout(() => { srvPush(false); }, 2500); }
@@ -860,6 +861,15 @@
     }
     renderChrome(); softRender();
   }
+  const srvErrText = (r) => {
+    const e = r && r.error;
+    if (e === 'auth') return 'Sunucu anahtarı uyuşmuyor. Kodu bu penceredeki “Kodu kopyala” ile alıp betiğe yapıştırın ve yeniden dağıtın.';
+    if (e === 'timeout') return 'Sunucu 30 saniyede yanıt vermedi. Biraz sonra tekrar deneyin.';
+    if (e === 'parse') return 'Adres bir sunucu yanıtı vermedi (Google giriş sayfası dönüyor olabilir). Dağıtımda “Erişimi olan” ayarının Herkes olduğunu ve kodun yeni sürüm olarak dağıtıldığını kontrol edin.';
+    if (e === 'server') return 'Sunucu hata verdi' + (r.msg ? ': ' + r.msg : '') + '. Betiğin izinlerini (Drive ve e-posta) onayladığınızdan emin olun.';
+    if (e === 'net') return 'Sunucuya ulaşılamadı. Adres hatalı olabilir, dağıtımda “Erişimi olan” Herkes seçili olmayabilir ya da internet bağlantınız yok.';
+    return 'Bağlantı kurulamadı' + (e ? ' (' + e + ')' : '') + '.';
+  };
   const srvClaim = (id) => ((srv.list && srv.list.claims) || []).find((c) => c.id === id);
   const srvReq = (id) => ((srv.list && srv.list.reqs) || []).find((q) => q.id === id);
   const REQ_ST = { alindi: 'Alındı', islemde: 'İşlemde', cozuldu: 'Çözüldü', red: 'Reddedildi' };
@@ -896,7 +906,7 @@
     const logs = all.map((l) => '<div class="lrow static"><span class="who"><b>' + esc(l.text) + '</b><small>' + esc(stampIso(l.t)) + '</small></span></div>').join('');
     const stChip = !cfg.on ? '<span class="chip">Kurulmadı</span>' : srv.err ? '<span class="chip warn">' + esc(srv.err) + '</span>' : L ? (L.ver < SRV_VER ? '<span class="chip warn">Betik güncel değil</span>' : '<span class="chip ok">Bağlı</span>') : '<span class="chip">Kontrol ediliyor…</span>';
     const sv = '<section class="card grow1"><div class="card-h"><b>Sunucu</b>' + stChip + '</div>' +
-      (cfg.on ? '<p class="hint">Sakin giriş adresi:<br><b>' + esc(residentUrl()) + '</b></p><p class="hint">Veriler değiştikçe sunucuya kendiliğinden gönderilir.' + (srv.at ? ' Son kontrol: ' + esc(stampMs(srv.at)) + '.' : '') + '</p>' + (L && L.ver < SRV_VER ? '<p class="hint warn">Sunucu betiğinin yeni sürümü var: “Sunucu ayarları”ndan kodu yeniden kopyalayıp betiğe yapıştırın ve yeni sürüm olarak dağıtın.</p>' : '')
+      (cfg.on ? '<p class="hint">Sakin giriş adresi:<br><b class="wrapurl">' + esc(residentUrl()) + '</b></p><p class="hint">Veriler değiştikçe sunucuya kendiliğinden gönderilir.' + (srv.at ? ' Son kontrol: ' + esc(stampMs(srv.at)) + '.' : '') + '</p>' + (L && L.ver < SRV_VER ? '<p class="hint warn">Sunucu betiğinin yeni sürümü var: “Sunucu ayarları”ndan kodu yeniden kopyalayıp betiğe yapıştırın ve yeni sürüm olarak dağıtın.</p>' : '')
         : '<p class="hint">Sakin girişi, şifre değiştirme, ödeme bildirimi ve talepler için ücretsiz bir Google Apps Script sunucusu gerekir. Kurulum yaklaşık 5 dakika sürer ve yalnızca bir kez yapılır.</p>') +
       '<div class="actions"><button type="button" class="btn primary" data-act="srv-setup">' + (cfg.on ? 'Sunucu ayarları' : 'Sunucuyu kur') + '</button>' + (cfg.on ? '<button type="button" class="btn ghost" data-act="srv-sync">Şimdi eşitle</button>' : '') + '</div></section>';
     const an = cfg.on ? '<section class="card grow1"><div class="card-h"><b>Duyuru</b></div><form data-form="announce"><label class="f">Sakinlere görünen duyuru<textarea name="text" rows="3" maxlength="600">' + esc((S.get().settings.announce || {}).text || '') + '</textarea></label>' +
@@ -999,19 +1009,28 @@
       S.updateSettings({ announce: text ? { text, at: S.isoDate(S.clock.today()) } : null });
       render(); toast(text ? 'Duyuru yayınlandı.' : 'Duyuru kaldırıldı.');
     },
-    async srvurl(fd) {
+    async srvurl(fd, form) {
+      const st = document.getElementById('srv-status'), btn = form.querySelector('button.btn.primary');
+      const say = (t, cls) => { if (st) { st.textContent = t; st.className = 'srv-status ' + (cls || ''); } };
       const url = String(fd.get('url') || '').trim(), id = APT.sakin.idFromUrl(url);
-      if (!id) return toast('Adres “https://script.google.com/macros/s/…/exec” biçiminde olmalı.');
+      if (!id) return say('Adres “https://script.google.com/macros/s/…/exec” biçiminde olmalı. Dağıtım sonunda çıkan “Web uygulaması URL’si”ni yapıştırın.', 'err');
       const prev = srvCfg().url;
-      S.updateSettings({ srvUrl: APT.sakin.urlFromId(id) }); toast('Bağlanılıyor…');
-      const r = await srvCall('a_list');
-      if (!r.ok) {
-        S.updateSettings({ srvUrl: prev });
-        return toast(r.error === 'auth' ? 'Sunucu anahtarı uyuşmuyor. Kodu bu penceredeki “Kodu kopyala” ile alıp yeniden dağıtın.' : 'Sunucuya ulaşılamadı. Adresi ve “Erişimi olan: Herkes” ayarını kontrol edin.');
+      btn.disabled = true; btn.textContent = 'Bağlanılıyor…'; say('Sunucuya bağlanılıyor…', '');
+      const reset = () => { btn.disabled = false; btn.textContent = 'Kaydet ve bağlan'; };
+      try {
+        S.updateSettings({ srvUrl: APT.sakin.urlFromId(id) });
+        const r = await srvCall('a_list');
+        if (!r.ok) { S.updateSettings({ srvUrl: prev }); say('✗ Bağlanılamadı. ' + srvErrText(r), 'err'); return reset(); }
+        srv.list = r; srv.err = ''; srv.sig = '';
+        say('✓ Bağlandı. Veriler sunucuya gönderiliyor…', 'ok');
+        const ok = await srvPush(true); await srvRefresh();
+        if (!ok) { say('✓ Bağlandı, ancak veriler gönderilemedi. ' + srvErrText(srv.lastPush), 'err'); return reset(); }
+        say('✓ Bağlandı.', 'ok');
+        await new Promise((res) => setTimeout(res, 700));
+        closeModal(); renderChrome(); render(); toast('Sunucu bağlandı.');
+      } catch (e) {
+        S.updateSettings({ srvUrl: prev }); say('✗ Beklenmeyen hata: ' + (e && e.message ? e.message : e), 'err'); reset();
       }
-      srv.list = r; srv.err = ''; srv.sig = '';
-      await srvPush(true); await srvRefresh();
-      closeModal(); renderChrome(); render(); toast('Sunucu bağlandı.');
     },
     async 'claim-ok'(fd, form) {
       const c = srvClaim(form.dataset.id); if (!c) return;
@@ -1307,6 +1326,7 @@
         '<label class="f">Sunucu kodu<textarea id="srv-code" rows="6" readonly>' + esc(code) + '</textarea></label>' +
         '<div class="actions"><button type="button" class="btn ghost" data-act="srv-copy">Kodu kopyala</button></div>' +
         '<form data-form="srvurl"><label class="f">Web uygulaması URL’si<input name="url" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(cfg.url) + '" required></label>' +
+        '<p id="srv-status" class="srv-status" role="status" aria-live="polite"></p>' +
         '<div class="actions">' + (cfg.on ? '<button type="button" class="btn ghost danger" data-act="srv-off">Bağlantıyı kaldır</button>' : '') + '<span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Kapat</button><button class="btn primary">Kaydet ve bağlan</button></div></form>', { noFocus: true });
     },
     'srv-copy'() {
