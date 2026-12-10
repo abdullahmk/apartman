@@ -86,6 +86,7 @@
   const STAT = { open: 'Açık', doing: 'Devam ediyor', done: 'Tamamlandı' };
   const PRIO = { high: 'Yüksek', normal: 'Normal', low: 'Düşük' };
   const REQ = { alindi: ['Alındı', 'warn'], islemde: ['İşlemde', ''], cozuldu: ['Çözüldü', 'ok'], red: ['Reddedildi', 'warn'] };
+  const INTRO = 'Aidat, katkı payı ve apartman işlerinin durumunu buradan takip edebilir; ödeme bildirimi ve taleplerinizi iletebilirsiniz.';
   const TOPICS = ['Arıza', 'Temizlik', 'Güvenlik', 'Diğer'];
   const ERR = {
     bad: 'Kullanıcı adı veya şifre hatalı.',
@@ -223,18 +224,18 @@
 
     const lsGet = (key) => { try { return g.localStorage.getItem(key) || ''; } catch (e) { return ''; } };
     const lsSet = (key, v) => { try { g.localStorage.setItem(key, v); } catch (e) { /* yoksay */ } };
-    const aptName = () => (sess && sess.block && sess.block.apt) || lsGet('apt.name') || 'Apartman';
-    const shell = (inner) => { document.title = aptName() + ' · Sakin girişi'; root.innerHTML = '<div class="rs"><div class="rs-top"><b>' + esc(aptName()) + '</b>' + (sess ? '<span><button type="button" class="btn ghost sm" id="rs-ref">Yenile</button> <button type="button" class="btn ghost sm" id="rs-out">Çıkış</button></span>' : '') + '</div>' + inner + '</div>'; };
+    const aptName = () => (sess && sess.block && sess.block.apt) || lsGet('apt.name') || (g.APP_CONFIG || {}).APT_NAME || 'Apartman';
+    const shell = (inner) => { document.title = aptName() + (sess ? '' : ' · Kullanıcı girişi'); root.innerHTML = '<div class="rs"><div class="rs-top"><b>' + esc(aptName()) + '</b>' + (sess ? '<span><button type="button" class="btn ghost sm" id="rs-ref">Yenile</button> <button type="button" class="btn ghost sm" id="rs-out">Çıkış</button></span>' : '') + '</div>' + inner + '</div>'; };
     function drawLogin(err) {
       url = resolveUrl();
-      shell('<form id="rs-login" class="rs-form rs-card"><h2>Sakin girişi</h2><p class="muted">Yöneticinizin verdiği kullanıcı adı ve şifreyle giriş yapın.</p>' +
+      shell('<p class="rs-sub">' + esc(INTRO) + '</p><form id="rs-login" class="rs-form rs-card"><h2>Kullanıcı girişi</h2>' +
         '<label class="f">Kullanıcı adı<input name="u" autocomplete="username" autocapitalize="off" required></label><label class="f">Şifre<input type="password" name="p" autocomplete="current-password" required></label>' +
         (err || !url ? '<p class="rs-err" role="alert">' + esc(err || ERR.nourl) + '</p>' : '') + '<div class="actions"><button class="btn primary">Giriş yap</button></div></form>');
       const f = document.getElementById('rs-login');
       if (url) call(url, { action: 'info' }).then((r) => {
         if (!r || !r.ok || !r.apt) return;
         lsSet('apt.name', r.apt);
-        const bEl = document.querySelector('.rs-top b'); if (bEl && !sess) { bEl.textContent = r.apt; document.title = r.apt + ' · Sakin girişi'; }
+        const bEl = document.querySelector('.rs-top b'); if (bEl && !sess) { bEl.textContent = r.apt; document.title = r.apt + ' · Kullanıcı girişi'; }
       });
       f.addEventListener('submit', async (e) => {
         e.preventDefault();
