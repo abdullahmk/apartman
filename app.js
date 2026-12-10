@@ -473,7 +473,7 @@
     return '<form data-form="task" data-id="' + (t.id || '') + '"><h2>' + (isNew ? 'Yeni iş' : 'İşi düzenle') + '</h2>' +
       '<p class="muted">Apartman genelinde yapılacak bir iş ekleyin.</p>' +
       '<label class="f">Başlık<input name="title" required value="' + esc(t.title || '') + '" placeholder="Örn. Asansör yıllık bakımı"></label>' +
-      '<label class="f">Not<textarea name="note" rows="3">' + esc(t.note || '') + '</textarea></label>' +
+      '<label class="f">Açıklama<textarea name="note" rows="3">' + esc(t.note || '') + '</textarea></label>' +
       '<div class="two"><label class="f">Öncelik<select name="priority">' + Object.keys(PRIO).map((k) => '<option value="' + k + '"' + ((t.priority || 'normal') === k ? ' selected' : '') + '>' + PRIO[k][0] + '</option>').join('') + '</select></label>' +
       '<label class="f">Durum<select name="status" data-change="task-status">' + Object.keys(STAT).map((k) => '<option value="' + k + '"' + ((t.status || 'open') === k ? ' selected' : '') + '>' + STAT[k] + '</option>').join('') + '</select></label></div>' +
       '<label class="f" data-sec="doneat"' + ((t.status || 'open') === 'done' ? '' : ' hidden') + '>Tamamlanma tarihi<input type="date" name="doneAt" value="' + esc(t.doneAt || todayIso()) + '"></label>' +

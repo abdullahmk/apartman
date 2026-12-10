@@ -64,6 +64,7 @@
         o.katki = S.shareTasks().filter((t) => S.shareFlats(t).some((x) => x.id === f.id)).map((t) => {
           const s = S.shareState(t, f), h = S.residentForDate(f, S.shareDate(t));
           const r = { id: t.id, title: t.title, amount: s.amount, paid: s.paid, rest: s.rest, due: t.share.due || '', state: s.rest <= 0 ? 'ok' : s.paid > 0 ? 'part' : s.overdue ? 'due' : 'fut', prev: prevOf(h) };
+          if (t.note) r.note = String(t.note).slice(0, 600);
           if (S.shareOwnerPays(t, f)) r.o = 1;
           return r;
         });
@@ -73,7 +74,7 @@
     if (fls.length + owned.length > 1 || owned.length) b.units = fls.map((x) => Object.assign({ fid: x.id, flat: { no: x.no, name: x.name || x.ownerName || '' } }, unit(x, false))).concat(owned.map((x) => Object.assign({ fid: x.id, flat: { no: x.no, name: x.name || '' } }, unit(x, true))));
     else if (f) Object.assign(b, unit(f, false));
     if (p.isler) {
-      b.isler = S.tasks().map((t) => ({ title: t.title, status: t.status || 'open', priority: t.priority || 'normal', due: t.due || '', doneAt: t.doneAt || '' }));
+      b.isler = S.tasks().map((t) => ({ title: t.title, status: t.status || 'open', priority: t.priority || 'normal', due: t.due || '', doneAt: t.doneAt || '', note: t.note ? String(t.note).slice(0, 600) : '' }));
     }
     if (p.rehber) {
       b.rehber = S.flats().map((x) => ({ no: x.no, role: x.name ? x.role : 'Ev boş', name: x.name || '', phone: x.phone || '', ownerName: x.ownerName || '', ownerPhone: x.ownerPhone || '', emergencyName: x.emergencyName || '', emergencyPhone: x.emergencyPhone || '', plate: x.plate || '', job: x.job || '', moveIn: x.moveIn || '' }));
@@ -201,17 +202,18 @@
       const tr = b.katki.reduce((x, k) => x + ((b.ow ? !!k.o : !k.o) && k.rest > 0 && (k.state === 'due' || k.prev) ? k.rest : 0), 0);
       const head = [['İş'], ['Durum'], ['Son ödeme'], ['Tutar', 1], ['Ödenen', 1], ['Kalan', 1]];
       return (b.ow ? '<p class="muted">Ev sahibi olarak görüntülüyorsunuz. Ödeme düğmesi yalnızca “ev sahibi öder” işaretli paylarda çıkar.</p>' : '') + '<div class="rs-kpis"><div><small>Ödenen</small><b>' + money(b.katki.reduce((x, k) => x + k.paid, 0)) + '</b></div><div><small>Kalan borç</small><b class="' + (tr ? 'warn' : '') + '">' + money(tr) + '</b></div></div>' +
-        table(head, b.katki.map((k) => {
+        table(head, b.katki.map((k, ki) => {
           const act = cc && k.rest > 0 && !k.prev && (b.ow ? !!k.o : !k.o) ? '<div class="rs-act">' + claimCell('katki', k.id, 'Katkı payı · ' + k.title, k.rest) + '</div>' : '';
-          return [esc(k.title) + prevNote(k.prev), (k.o && !b.ow ? chip('', 'Ev sahibinde') + '<small class="rs-prev">Ev sahibi tarafından ödenir (sizden istenmez)</small>' : k.state === 'ok' ? chip('ok', 'Ödendi') : k.state === 'part' ? chip('', 'Kısmi') : k.state === 'due' ? chip('warn', 'Borç') : chip('', 'Vadesi gelmedi')) + act, k.due ? fmtD(k.due) : '—', money(k.amount), money(k.paid), money(k.rest)];
+          return [jobBtn('k', ki, k.title, k.note) + prevNote(k.prev), (k.o && !b.ow ? chip('', 'Ev sahibinde') + '<small class="rs-prev">Ev sahibi tarafından ödenir (sizden istenmez)</small>' : k.state === 'ok' ? chip('ok', 'Ödendi') : k.state === 'part' ? chip('', 'Kısmi') : k.state === 'due' ? chip('warn', 'Borç') : chip('', 'Vadesi gelmedi')) + act, k.due ? fmtD(k.due) : '—', money(k.amount), money(k.paid), money(k.rest)];
         }));
     }
+    const jobBtn = (kind, i, title, note) => '<button type="button" class="rs-job" data-job="' + kind + ':' + i + '">' + esc(title) + '</button>';
     function viewIsler(b) {
       if (!b.isler) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
       if (!b.isler.length) return '<p class="muted">Henüz iş eklenmemiş.</p>';
       const order = { doing: 0, open: 1, done: 2 };
       const l = b.isler.slice().sort((x, y) => (order[x.status] - order[y.status]) || String(x.due || '9999').localeCompare(String(y.due || '9999')));
-      return table([['İş'], ['Durum'], ['Öncelik'], ['Tarih']], l.map((t) => [esc(t.title), chip(t.status === 'done' ? 'ok' : t.status === 'doing' ? '' : 'warn', STAT[t.status] || 'Açık'), esc(PRIO[t.priority] || 'Normal'), t.status === 'done' ? (t.doneAt ? 'Bitti: ' + fmtD(t.doneAt) : '—') : (t.due ? 'Son: ' + fmtD(t.due) : '—')]));
+      return table([['İş'], ['Durum'], ['Öncelik'], ['Tarih']], l.map((t) => [jobBtn('i', b.isler.indexOf(t), t.title, t.note), chip(t.status === 'done' ? 'ok' : t.status === 'doing' ? '' : 'warn', STAT[t.status] || 'Açık'), esc(PRIO[t.priority] || 'Normal'), t.status === 'done' ? (t.doneAt ? 'Bitti: ' + fmtD(t.doneAt) : '—') : (t.due ? 'Son: ' + fmtD(t.due) : '—')]));
     }
     function viewRehber(b) {
       if (!b.rehber) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
@@ -247,6 +249,16 @@
         '<label class="f">Not (isteğe bağlı)<input name="note" maxlength="300" placeholder="Örn. elden verdim / havale yaptım"></label>' +
         '<p class="muted">Yönetici onaylayınca ödeme kaydedilir. Onaya kadar borç düşmez.</p>' +
         '<div class="actions"><button type="button" class="btn ghost" data-cancel>Vazgeç</button><button class="btn primary">Bildir</button></div></form>';
+    }
+    function panelJob() {
+      const p = panel, b = sess.block, cu = curUnit();
+      const t = p.kind === 'i' ? (b.isler || [])[p.i] : ((cu ? cu.katki : b.katki) || [])[p.i];
+      if (!t) return '<div class="actions"><button type="button" class="btn ghost" data-cancel>‹ Geri</button></div>';
+      const meta = p.kind === 'i'
+        ? chip(t.status === 'done' ? 'ok' : t.status === 'doing' ? '' : 'warn', STAT[t.status] || 'Açık') + ' <span class="muted">' + esc(PRIO[t.priority] || 'Normal') + ' öncelik</span>' + '<p class="muted">' + (t.status === 'done' ? (t.doneAt ? 'Bitti: ' + fmtD(t.doneAt) : '') : (t.due ? 'Son tarih: ' + fmtD(t.due) : '')) + '</p>'
+        : '<p class="muted">Katkı payı: ' + money(t.amount) + (t.due ? ' · Son ödeme: ' + fmtD(t.due) : '') + '</p>';
+      return '<div class="rs-jobv"><button type="button" class="btn ghost sm" data-cancel>‹ Geri</button><h3>' + esc(t.title) + '</h3>' + meta +
+        '<h4>Açıklama</h4><div class="rs-jnote">' + (t.note ? esc(t.note) : '<span class="muted">Bu iş için açıklama yazılmamış.</span>') + '</div></div>';
     }
     function panelReq() {
       const cu = curUnit();
@@ -314,6 +326,7 @@
       let body;
       if (panel && panel.type === 'claim') body = panelClaim();
       else if (panel && panel.type === 'req') body = panelReq();
+      else if (panel && panel.type === 'job') body = panelJob();
       else body = tab === 'aidat' ? viewAidat(b) : tab === 'katki' ? viewKatki(b) : tab === 'isler' ? viewIsler(b) : tab === 'rehber' ? viewRehber(b) : tab === 'ozet' ? viewOzet(b) : tab === 'talep' ? viewTalep() : viewHesap(sess);
       const an = (sess.announces || []).filter((a) => a && a.text).map((a) => '<div class="rs-ann" role="note"><b>Duyuru</b> ' + esc(a.text) + (a.at ? ' <small>(' + esc(fmtD(String(a.at).slice(0, 10))) + ')</small>' : '') + '</div>').join('');
       const fl = flash ? '<p class="' + (flash[0] === '!' ? 'rs-err' : 'rs-ok') + '" role="status">' + esc(flash[0] === '!' ? flash.slice(1) : flash) + '</p>' : '';
@@ -327,6 +340,7 @@
       root.querySelectorAll('[data-unit]').forEach((el) => { el.onclick = () => { selFid = el.dataset.unit; panel = null; flash = ''; draw(); }; });
       root.querySelectorAll('[data-tab]').forEach((el) => { el.onclick = () => { tab = el.dataset.tab; panel = null; flash = ''; draw(); }; });
       root.querySelectorAll('[data-claim]').forEach((el) => { el.onclick = () => { panel = { type: 'claim', kind: el.dataset.claim, ref: el.dataset.ref, label: el.dataset.label, max: Number(el.dataset.max) }; flash = ''; draw(); }; });
+      root.querySelectorAll('[data-job]').forEach((el) => { el.onclick = () => { const q = el.dataset.job.split(':'); panel = { type: 'job', kind: q[0], i: Number(q[1]) }; flash = ''; draw(); g.scrollTo && g.scrollTo(0, 0); }; });
       root.querySelectorAll('[data-newreq]').forEach((el) => { el.onclick = () => { panel = { type: 'req' }; flash = ''; draw(); }; });
       root.querySelectorAll('[data-cancel]').forEach((el) => { el.onclick = () => { panel = null; draw(); }; });
       const fc = document.getElementById('rs-claim');
