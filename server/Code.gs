@@ -27,21 +27,41 @@ function doPost(e) {
 }
 
 /* ---------- depolama ---------- */
+var BACKUP_NAME = 'apartman-sunucu-yedek.json';
 function loadState() {
-  var it = DriveApp.getFilesByName(FILE_NAME);
-  if (it.hasNext()) {
-    var f = it.next();
-    var st = JSON.parse(f.getBlob().getDataAsString() || '{}');
-    return fillState(st);
+  var it = DriveApp.getFilesByName(FILE_NAME), f = null, best = -1;
+  while (it.hasNext()) {            // aynı adda birden fazla dosya varsa en son güncellenen kullanılır
+    var c = it.next(), t = c.getLastUpdated ? c.getLastUpdated().getTime() : 0;
+    if (!f || t > best) { f = c; best = t; }
+  }
+  if (f) {
+    var raw = f.getBlob().getDataAsString();
+    // Boş ya da bozuk dosya "boş veri" sayılıp üzerine yazılmaz; işlem hata verir, veri korunur.
+    if (!raw || !raw.trim()) throw new Error('Veri dosyası okunamadı (boş döndü).');
+    var st = fillState(JSON.parse(raw));
+    st.__raw = raw;
+    return st;
   }
   var st0 = fillState({});
   DriveApp.createFile(FILE_NAME, JSON.stringify(st0), 'text/plain');
   return st0;
 }
+function backupState(raw) {
+  if (!raw) return;
+  var it = DriveApp.getFilesByName(BACKUP_NAME);
+  if (it.hasNext()) {
+    var bf = it.next(), t = bf.getLastUpdated ? bf.getLastUpdated().getTime() : 0;
+    if (Date.now() - t > 10 * 60000) bf.setContent(raw);      // en çok 10 dakikada bir yedek
+  } else DriveApp.createFile(BACKUP_NAME, raw, 'text/plain');
+}
 function saveState(st) {
-  var it = DriveApp.getFilesByName(FILE_NAME);
+  var raw = st.__raw; delete st.__raw;
   var s = JSON.stringify(st);
-  if (it.hasNext()) it.next().setContent(s); else DriveApp.createFile(FILE_NAME, s, 'text/plain');
+  if (raw !== undefined && raw === s) return;                 // değişmediyse yazma (okuma işlemleri dosyaya dokunmaz)
+  backupState(raw);
+  var it = DriveApp.getFilesByName(FILE_NAME), f = null, best = -1;
+  while (it.hasNext()) { var c = it.next(), t = c.getLastUpdated ? c.getLastUpdated().getTime() : 0; if (!f || t > best) { f = c; best = t; } }
+  if (f) f.setContent(s); else DriveApp.createFile(FILE_NAME, s, 'text/plain');
 }
 function fillState(st) {
   st.users = st.users || {};
