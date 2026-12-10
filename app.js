@@ -925,7 +925,7 @@
       let info = '';
       if (cfg.on && L) info = !m ? '<span class="chip warn">Sunucuya henüz gönderilmedi</span>' : !m.hasPw ? '<span class="chip warn">Şifre atanmamış · şifreyi sıfırlayın</span>' : '<small>' + (m.lastLogin ? 'Son giriş: ' + esc(stampMs(m.lastLogin)) : 'Hiç girmedi') + (m.pwChanged ? ' · Şifreyi sakin değiştirdi (' + esc(stampMs(m.pwChanged)) + ')' : '') + '</small>';
       const act = isActive(u);
-      return '<div class="lrow static' + (act ? '' : ' uoff') + '"><span class="who"><b>' + esc('Daire ' + (fl.length ? fl.map((x) => x.no).join(' + ') : '?') + ' · ' + (nm || 'boş')) + (ownedBy(u).length ? ' <span class="chip" style="margin-left:6px">Ev sahibi: ' + ownedBy(u).map((x) => x.no).join(', ') + '</span>' : '') + ' ' + (act ? '<span class="chip ok" style="margin-left:6px">● Aktif</span>' : '<span class="chip" style="margin-left:6px">● Pasif</span>') + '</b><small>@' + esc(u.username) + ' · ' + esc(u.role) + ' · ' + esc(pl) + '</small>' + (act ? info : '<small class="warn">Giriş yapamaz' + (u.pasifAt ? ' · pasifleştirilme: ' + esc(fmtDate(u.pasifAt)) : '') + '</small>') + warn + '</span><span class="actions"><button type="button" class="btn ghost" data-act="user-toggle" data-id="' + u.id + '">' + (act ? 'Pasifleştir' : 'Etkinleştir') + '</button><button type="button" class="btn ghost" data-act="user-edit" data-id="' + u.id + '">Düzenle</button><button type="button" class="btn ghost" data-act="user-reset" data-id="' + u.id + '">Şifre sıfırla</button></span></div>';
+      return '<div class="lrow static' + (act ? '' : ' uoff') + '"><span class="who"><b><span class="sdot" title="' + (act ? 'Aktif' : 'Pasif') + '"></span>' + esc('Daire ' + (fl.length ? fl.map((x) => x.no).join(' + ') : '?') + ' · ' + (nm || 'boş')) + (ownedBy(u).length ? ' <span class="chip" style="margin-left:6px">Ev sahibi: ' + ownedBy(u).map((x) => x.no).join(', ') + '</span>' : '') + '</b><small>@' + esc(u.username) + ' · ' + esc(u.role) + '</small>' + (act ? info : '<small class="warn">Giriş yapamaz' + (u.pasifAt ? ' · pasifleştirilme: ' + esc(fmtDate(u.pasifAt)) : '') + '</small>') + warn + '</span><span class="actions umw"><button type="button" class="umore" data-act="user-menu" data-id="' + u.id + '" aria-label="İşlemler" aria-haspopup="menu">⋯</button></span></div>';
     }).join('');
     const all = S.logs().map((l) => ({ t: l.t, text: l.text })).concat(((L && L.log) || []).map((l) => ({ t: l.t, text: l.text }))).sort((x, y) => (x.t < y.t ? 1 : -1)).slice(0, 40);
     const logs = all.map((l) => '<div class="lrow static"><span class="who"><b>' + esc(l.text) + '</b><small>' + esc(stampIso(l.t)) + '</small></span></div>').join('');
@@ -1325,6 +1325,11 @@
     },
     'flat-statement'(el) { ui.report = 'ekstre'; ui.repFlat = el.dataset.id; closeModal(); if (route() === 'raporlar') render(); },
     'user-new'() { if (!S.flats().length) return toast('Önce daire ekleyin.'); openModal(userForm(null)); },
+    'user-menu'(el) {
+      const had = el.parentNode.querySelector('.umenu'); closeUserMenu(); if (had) return;
+      const u = S.userById(el.dataset.id); if (!u) return;
+      el.parentNode.insertAdjacentHTML('beforeend', '<div class="umenu" role="menu"><button type="button" role="menuitem" data-act="user-edit" data-id="' + u.id + '">Düzenle</button><button type="button" role="menuitem" data-act="user-toggle" data-id="' + u.id + '">' + (isActive(u) ? 'Pasifleştir' : 'Etkinleştir') + '</button><button type="button" role="menuitem" data-act="user-reset" data-id="' + u.id + '">Şifre sıfırla</button></div>');
+    },
     'user-edit'(el) { const u = S.userById(el.dataset.id); if (u) openModal(userForm(u)); },
     'user-del'(el) {
       const u = S.userById(el.dataset.id); if (!u) return;
@@ -1555,6 +1560,7 @@
     }
   }
 
+  const closeUserMenu = () => document.querySelectorAll('.umenu').forEach((m) => m.remove());
   /* ---------- bekleme göstergesi ---------- */
   const BUSY_ACT = { 'srv-refresh': 'Yenileniyor…', 'srv-sync': 'Eşitleniyor…', 'drive-sync': 'Eşitleniyor…', 'drive-connect': 'Bağlanılıyor…', 'user-reset': 'Hazırlanıyor…', 'req-task': 'Dönüştürülüyor…' };
   const BUSY_FORM = { srvurl: 'Bağlanılıyor…', 'claim-ok': 'Onaylanıyor…', 'claim-red': 'Reddediliyor…', req: 'Kaydediliyor…', user: 'Kaydediliyor…' };
@@ -1574,7 +1580,10 @@
     if (!el) return;
     const fn = ACTS[el.dataset.act];
     if (fn) spin(el, fn(el, e), BUSY_ACT[el.dataset.act]);
+    if (el.dataset.act !== 'user-menu') closeUserMenu();
   });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.umw')) closeUserMenu(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeUserMenu(); });
   document.addEventListener('submit', (e) => {
     const f = e.target.closest('form[data-form]');
     if (!f) return;

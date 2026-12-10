@@ -418,3 +418,12 @@ button.busy::before { content: ''; display: inline-block; flex: none; width: 13p
 .dsum b.warn { color: var(--warn, #f0b05a); }
 
 .rs-selw { margin-top: 10px; }
+
+/* kullanıcı satırı */
+.sdot { display: inline-block; width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; background: #2fb67c; box-shadow: 0 0 0 3px rgba(47,182,124,.18); margin-right: 9px; vertical-align: 1px; }
+.lrow.uoff .sdot { background: transparent; border: 2px solid var(--muted, #7d8aa3); box-shadow: none; }
+.umw { position: relative; flex: none; }
+.umore { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border2); background: transparent; color: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+.umenu { position: absolute; right: 0; top: 46px; z-index: 20; min-width: 180px; background: var(--surface); border: 1px solid var(--border2); border-radius: 12px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.umenu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: 10px 12px; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.umenu button:hover { background: var(--surface2); }
