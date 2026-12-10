@@ -1030,6 +1030,13 @@
 
   /* ---------- form işleyicileri ---------- */
   const FORMS = {
+    async 'user-reset'(fd, form) {
+      const u = S.userById(form.dataset.id), pw = String(fd.get('password') || ''); if (!u || pw.length < 6) return;
+      const pv = await APT.sakin.verifier(u.username, pw);
+      const nu = S.updateUser(u.id, { pv, resName: flatsSig(u) });
+      S.addLog('Şifre sıfırlandı: @' + u.username);
+      closeModal(); render(); credsModal('Şifre sıfırlandı', nu, pw);
+    },
     announce(fd, form) {
       const text = String(fd.get('text') || '').trim(), until = String(fd.get('until') || ''), id = form.dataset.id, l = announceList().slice();
       if (!text) return;
@@ -1335,13 +1342,12 @@
       const u = S.userById(el.dataset.id); if (!u) return;
       if (window.confirm('@' + u.username + ' kullanıcısı silinsin mi?')) { S.removeUser(u.id); S.addLog('Kullanıcı silindi: @' + u.username); closeModal(); render(); toast('Kullanıcı silindi.'); }
     },
-    async 'user-reset'(el) {
+    'user-reset'(el) {
       const u = S.userById(el.dataset.id); if (!u) return;
-      if (!window.confirm('@' + u.username + ' için şifre sıfırlansın mı?')) return;
-      const pw = APT.sakin.genPassword(), pv = await APT.sakin.verifier(u.username, pw);
-      const nu = S.updateUser(u.id, { pv, resName: flatsSig(u) });
-      S.addLog('Şifre sıfırlandı: @' + u.username);
-      render(); credsModal('Şifre sıfırlandı', nu, pw);
+      openModal('<form data-form="user-reset" data-id="' + esc(u.id) + '"><h2>Şifre sıfırla</h2><p><b>@' + esc(u.username) + '</b> için yeni şifreyi siz belirleyin.</p>' +
+        '<label class="f">Yeni şifre (en az 6 karakter)<input name="password" required minlength="6" autocomplete="off" autocapitalize="off" spellcheck="false"></label>' +
+        '<p class="hint">Sakin girişten sonra şifresini kendisi değiştirebilir.</p>' +
+        '<div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button><button class="btn primary">Şifreyi kaydet</button></div></form>');
     },
     'res-sel'(el) { el.select(); },
     'res-copy'() {
@@ -1563,7 +1569,7 @@
   const closeUserMenu = () => document.querySelectorAll('.umenu').forEach((m) => m.remove());
   /* ---------- bekleme göstergesi ---------- */
   const BUSY_ACT = { 'srv-refresh': 'Yenileniyor…', 'srv-sync': 'Eşitleniyor…', 'drive-sync': 'Eşitleniyor…', 'drive-connect': 'Bağlanılıyor…', 'user-reset': 'Hazırlanıyor…', 'req-task': 'Dönüştürülüyor…' };
-  const BUSY_FORM = { srvurl: 'Bağlanılıyor…', 'claim-ok': 'Onaylanıyor…', 'claim-red': 'Reddediliyor…', req: 'Kaydediliyor…', user: 'Kaydediliyor…' };
+  const BUSY_FORM = { srvurl: 'Bağlanılıyor…', 'claim-ok': 'Onaylanıyor…', 'claim-red': 'Reddediliyor…', req: 'Kaydediliyor…', user: 'Kaydediliyor…', 'user-reset': 'Kaydediliyor…' };
   function spin(btn, r, txt) {
     if (!btn || !r || typeof r.then !== 'function' || btn.classList.contains('busy')) return;
     const old = btn.textContent;

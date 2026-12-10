@@ -276,13 +276,17 @@
     const remClear = () => { try { g.localStorage.removeItem('apt.sess'); } catch (e) { /* yoksay */ } };
     const aptName = () => (sess && sess.block && sess.block.apt) || lsGet('apt.name') || (g.APP_CONFIG || {}).APT_NAME || 'Apartman';
     const shell = (inner) => { document.title = aptName() + (sess ? '' : ' · Kullanıcı girişi'); root.innerHTML = '<div class="rs"><div class="rs-top"><b>' + esc(aptName()) + '</b>' + (sess ? '<span><button type="button" class="btn ghost sm" id="rs-ref">Yenile</button> <button type="button" class="btn ghost sm" id="rs-out">Çıkış</button></span>' : '') + '</div>' + inner + '</div>'; };
-    function drawLogin(err) {
+    function drawLogin(err, keepU) {
       url = resolveUrl();
       shell('<p class="rs-sub">' + esc(INTRO) + '</p><form id="rs-login" class="rs-form rs-card"><h2>Kullanıcı girişi</h2>' +
         '<label class="f">Kullanıcı adı<input name="u" autocomplete="username" autocapitalize="off" required></label><label class="f">Şifre<input type="password" name="p" autocomplete="current-password" required></label>' +
         '<label class="rs-rem"><input type="checkbox" name="rem" checked> Beni hatırla <small>(bir sonraki açışta kullanıcı adı ve şifre sormaz)</small></label>' +
         (err || !url ? '<p class="rs-err" role="alert">' + esc(err || ERR.nourl) + '</p>' : '') + '<div class="actions"><button class="btn primary">Giriş yap</button></div></form>');
       const f = document.getElementById('rs-login');
+      /* tarayıcı otomatik doldurma eski (yanlış) değeri geri getirmesin; yazarken eski içerik silinsin */
+      [f.u, f.p].forEach((el) => el.addEventListener('focus', () => { try { el.select(); } catch (e) { /* yoksay */ } }));
+      if (keepU) f.u.value = keepU;
+      if (err) { f.p.value = ''; setTimeout(() => { if (!f.p.matches(':focus')) f.p.value = ''; }, 400); try { f.p.focus(); } catch (e) { /* yoksay */ } }
       if (url) call(url, { action: 'info' }).then((r) => {
         if (!r || !r.ok || !r.apt) return;
         lsSet('apt.name', r.apt); installMeta();
@@ -294,7 +298,7 @@
         const btn = f.querySelector('button'); btn.disabled = true; btn.classList.add('busy'); btn.textContent = 'Kontrol ediliyor…';
         const u = norm(f.u.value), v = await verifier(u, f.p.value);
         const r = await call(url, { action: 'login', u, v });
-        if (!r.ok || !r.block) return drawLogin(r.ok ? ERR.server : errText(r));
+        if (!r.ok || !r.block) return drawLogin(r.ok ? ERR.server : errText(r), f.u.value);
         sess = { token: r.token, user: r.user, block: r.block, announces: r.announces || (r.announce ? [r.announce] : []), claims: r.claims || [], reqs: r.reqs || [], now: r.now, remember: !!f.rem.checked };
         if (sess.remember) remSave(); else remClear();
         if (r.block.apt) { lsSet('apt.name', r.block.apt); installMeta(); }
