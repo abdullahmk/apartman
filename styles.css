@@ -396,3 +396,7 @@ body.rs-mode #app { display: block; }
 .srv-status { min-height: 1.4em; margin: 8px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .srv-status.ok { color: var(--in); }
 .srv-status.err { color: var(--danger); }
+.addrbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 4px 0 12px; padding: 10px 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; }
+.addrbar .f { flex: 1 1 240px; margin: 0; }
+.addrbar input { font-size: 13px; }
+.addrbar .actions { margin: 0; }

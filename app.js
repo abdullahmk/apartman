@@ -906,13 +906,14 @@
     const logs = all.map((l) => '<div class="lrow static"><span class="who"><b>' + esc(l.text) + '</b><small>' + esc(stampIso(l.t)) + '</small></span></div>').join('');
     const stChip = !cfg.on ? '<span class="chip">Kurulmadı</span>' : srv.err ? '<span class="chip warn">' + esc(srv.err) + '</span>' : L ? (L.ver < SRV_VER ? '<span class="chip warn">Betik güncel değil</span>' : '<span class="chip ok">Bağlı</span>') : '<span class="chip">Kontrol ediliyor…</span>';
     const sv = '<section class="card grow1"><div class="card-h"><b>Sunucu</b>' + stChip + '</div>' +
-      (cfg.on ? '<p class="hint">Sakin giriş adresi:<br><b class="wrapurl">' + esc(residentUrl()) + '</b></p><p class="hint">Veriler değiştikçe sunucuya kendiliğinden gönderilir.' + (srv.at ? ' Son kontrol: ' + esc(stampMs(srv.at)) + '.' : '') + '</p>' + (L && L.ver < SRV_VER ? '<p class="hint warn">Sunucu betiğinin yeni sürümü var: “Sunucu ayarları”ndan kodu yeniden kopyalayıp betiğe yapıştırın ve yeni sürüm olarak dağıtın.</p>' : '')
+      (cfg.on ? '<p class="hint">Veriler değiştikçe sunucuya kendiliğinden gönderilir.' + (srv.at ? ' Son kontrol: ' + esc(stampMs(srv.at)) + '.' : '') + '</p>' + (L && L.ver < SRV_VER ? '<p class="hint warn">Sunucu betiğinin yeni sürümü var: “Sunucu ayarları”ndan kodu yeniden kopyalayıp betiğe yapıştırın ve yeni sürüm olarak dağıtın.</p>' : '')
         : '<p class="hint">Sakin girişi, şifre değiştirme, ödeme bildirimi ve talepler için ücretsiz bir Google Apps Script sunucusu gerekir. Kurulum yaklaşık 5 dakika sürer ve yalnızca bir kez yapılır.</p>') +
       '<div class="actions"><button type="button" class="btn primary" data-act="srv-setup">' + (cfg.on ? 'Sunucu ayarları' : 'Sunucuyu kur') + '</button>' + (cfg.on ? '<button type="button" class="btn ghost" data-act="srv-sync">Şimdi eşitle</button>' : '') + '</div></section>';
     const an = cfg.on ? '<section class="card grow1"><div class="card-h"><b>Duyuru</b></div><form data-form="announce"><label class="f">Sakinlere görünen duyuru<textarea name="text" rows="3" maxlength="600">' + esc((S.get().settings.announce || {}).text || '') + '</textarea></label>' +
       '<div class="actions"><button type="button" class="btn ghost" data-act="announce-clear">Kaldır</button><span class="spacer"></span><button class="btn primary">Yayınla</button></div></form></section>' : '';
     return '<section class="card"><div class="card-h"><b>Kullanıcılar</b><button type="button" class="btn primary" data-act="user-new">+ Kullanıcı ekle</button></div>' +
-      '<p class="hint">Her kullanıcı bir daireye bağlıdır. Sakin yalnızca izin verdiğiniz bölümleri görür; ödeme bildirimi ve talep göndermek dışında hiçbir kaydı değiştiremez.</p>' + (rows || '<p class="empty">Henüz kullanıcı yok.</p>') + '</section>' +
+      '<p class="hint">Her kullanıcı bir daireye bağlıdır. Sakin yalnızca izin verdiğiniz bölümleri görür; ödeme bildirimi ve talep göndermek dışında hiçbir kaydı değiştiremez.</p>' + (cfg.on ? '<div class="addrbar"><label class="f">Sakin giriş adresi<input id="res-url" readonly value="' + esc(residentUrl()) + '" data-act="res-sel"></label><span class="actions"><button type="button" class="btn ghost" data-act="res-copy">Kopyala</button><button type="button" class="btn ghost" data-act="res-share">Paylaş</button></span></div>' : '') +
+      (rows || '<p class="empty">Henüz kullanıcı yok.</p>') + '</section>' +
       '<div class="cols top">' + sv + an + '</div>' +
       '<section class="card"><div class="card-h"><b>İşlem günlüğü</b></div>' + (logs || '<p class="hint">Kayıt yok.</p>') + '</section>';
   }
@@ -1306,6 +1307,18 @@
       const nu = S.updateUser(u.id, { pv, resName: f ? who(f) || '' : '' });
       S.addLog('Şifre sıfırlandı: @' + u.username);
       render(); credsModal('Şifre sıfırlandı', nu, pw);
+    },
+    'res-sel'(el) { el.select(); },
+    'res-copy'() {
+      const el = document.getElementById('res-url'); if (!el) return;
+      const done = () => toast('Adres kopyalandı.');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.value).then(done, () => { el.select(); document.execCommand('copy'); done(); });
+      else { el.select(); document.execCommand('copy'); done(); }
+    },
+    'res-share'() {
+      const url = residentUrl(), text = (S.get().settings.apartmentName || 'Apartman') + ' sakin girişi:';
+      if (navigator.share) navigator.share({ title: 'Sakin girişi', text, url }).catch(() => {});
+      else window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url), '_blank', 'noopener');
     },
     'user-toggle'(el) {
       const u = S.userById(el.dataset.id); if (!u) return;
