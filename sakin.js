@@ -37,15 +37,16 @@
   /* ---------- yönetici tarafı: bir kullanıcının bölümünü hazırla ---------- */
   function blockFor(u) {
     const S = APT.store, st = S.get().settings, p = Object.assign({}, u.perms || {});
-    const ids = (u.flatIds && u.flatIds.length ? u.flatIds : [u.flatId]).filter(Boolean), fls = ids.map((id) => S.flatById(id)).filter(Boolean), f = fls[0];
+    const ids = (u.flatIds && u.flatIds.length ? u.flatIds : [u.flatId]).filter(Boolean), fls = ids.map((id) => S.flatById(id)).filter(Boolean);
+    const owned = S.flats().filter((x) => x.ownerUser === u.id && x.role === 'Kiracı' && x.name && ids.indexOf(x.id) < 0), f = fls[0] || owned[0];
     if (p.bildir === undefined) p.bildir = u.role === 'Sakin';
     const dues = Number(st.monthlyDues) || 0, cur = S.curYm(), paid = S.paidSet();
     const iso = S.isoDate(S.clock.today());
     const prevOf = (h) => (h ? { name: h.name || '', role: h.role || '' } : null);
-    const b = { v: 2, apt: st.apartmentName || '', at: iso, role: u.role, owner: !!u.ownerOnly, perms: p, flat: f ? { no: f.no, name: f.name || f.ownerName || '' } : null };
-    const unit = (f) => {
-      const o = {}, ownerView = !!u.ownerOnly && f.role === 'Kiracı';
-      if (p.aidat && !ownerView) {
+    const b = { v: 2, apt: st.apartmentName || '', at: iso, role: u.role, perms: p, flat: f ? { no: f.no, name: f.name || f.ownerName || '' } : null };
+    const unit = (f, ow) => {
+      const o = ow ? { ow: 1 } : {};
+      if (p.aidat) {
         if (f.noDues) o.aidat = { muaf: true, rows: [], odenen: 0, borc: 0 };
         else {
           const txs = S.txs();
@@ -60,17 +61,17 @@
         }
       }
       if (p.katki) {
-        o.katki = S.shareTasks().filter((t) => S.shareFlats(t).some((x) => x.id === f.id) && (!ownerView || S.shareOwnerPays(t, f))).map((t) => {
+        o.katki = S.shareTasks().filter((t) => S.shareFlats(t).some((x) => x.id === f.id)).map((t) => {
           const s = S.shareState(t, f), h = S.residentForDate(f, S.shareDate(t));
           const r = { id: t.id, title: t.title, amount: s.amount, paid: s.paid, rest: s.rest, due: t.share.due || '', state: s.rest <= 0 ? 'ok' : s.paid > 0 ? 'part' : s.overdue ? 'due' : 'fut', prev: prevOf(h) };
-          if (!ownerView && S.shareOwnerPays(t, f)) r.o = 1;
+          if (S.shareOwnerPays(t, f)) r.o = 1;
           return r;
         });
       }
       return o;
     };
-    if (fls.length > 1) b.units = fls.map((x) => Object.assign({ fid: x.id, flat: { no: x.no, name: x.name || x.ownerName || '' } }, unit(x)));
-    else if (f) Object.assign(b, unit(f));
+    if (fls.length + owned.length > 1 || owned.length) b.units = fls.map((x) => Object.assign({ fid: x.id, flat: { no: x.no, name: x.name || x.ownerName || '' } }, unit(x, false))).concat(owned.map((x) => Object.assign({ fid: x.id, flat: { no: x.no, name: x.name || '' } }, unit(x, true))));
+    else if (f) Object.assign(b, unit(f, false));
     if (p.isler) {
       b.isler = S.tasks().map((t) => ({ title: t.title, status: t.status || 'open', priority: t.priority || 'normal', due: t.due || '', doneAt: t.doneAt || '' }));
     }
@@ -119,7 +120,7 @@
 
   function tabsOf(b) {
     const p = b.perms || {}, t = [];
-    if (p.aidat && !b.owner) t.push(['aidat', 'Aidat']);
+    if (p.aidat) t.push(['aidat', 'Aidat']);
     if (p.katki) t.push(['katki', 'Katkı payı']);
     if (p.isler) t.push(['isler', 'İşler']);
     if (p.rehber) t.push(['rehber', 'Daire rehberi']);
@@ -150,7 +151,8 @@
     const unitsOf = () => (sess && sess.block && sess.block.units) || null;
     const curUnit = () => { const us = unitsOf(); return us ? us.find((x) => x.fid === selFid) || us[0] : null; };
     const curFid = () => { const u = curUnit(); return u ? u.fid : ''; };
-    const unitDebt = (x) => (x.aidat ? Number(x.aidat.borc) || 0 : 0) + (x.katki || []).reduce((a, k) => a + (!k.o && k.rest > 0 && (k.state === 'due' || k.prev) ? k.rest : 0), 0);
+    const mine = (x, k) => (x.ow ? !!k.o : !k.o);
+    const unitDebt = (x) => (x.aidat && !x.ow ? Number(x.aidat.borc) || 0 : 0) + (x.katki || []).reduce((a, k) => a + (mine(x, k) && k.rest > 0 && (k.state === 'due' || k.prev) ? k.rest : 0), 0);
     const claimOf = (k, ref) => {
       const l = (sess.claims || []).filter((c) => c.kind === k && c.ref === ref && (c.fid || '') === curFid());
       return { pending: l.find((c) => c.status === 'bekliyor'), last: l[0] };
@@ -168,7 +170,7 @@
       const a = b.aidat;
       if (!a) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
       if (a.muaf) return '<p class="muted">Bu daire aidat takibi dışındadır.</p>';
-      const cc = canClaim();
+      const cc = canClaim() && !b.ow;
       const head = [['Dönem'], ['Durum'], ['Ödeme tarihi'], ['Tutar', 1]];
       return '<div class="rs-kpis"><div><small>Ödenen aidat</small><b>' + money(a.odenen) + '</b></div><div><small>Güncel borç</small><b class="' + (a.borc ? 'warn' : '') + '">' + money(a.borc) + '</b></div></div>' +
         table(head, a.rows.map((r) => {
@@ -180,12 +182,12 @@
       if (!b.katki) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
       if (!b.katki.length) return '<p class="muted">Katkı payı toplanan bir iş yok.</p>';
       const cc = canClaim();
-      const tr = b.katki.reduce((x, k) => x + (!k.o && k.rest > 0 && (k.state === 'due' || k.prev) ? k.rest : 0), 0);
+      const tr = b.katki.reduce((x, k) => x + ((b.ow ? !!k.o : !k.o) && k.rest > 0 && (k.state === 'due' || k.prev) ? k.rest : 0), 0);
       const head = [['İş'], ['Durum'], ['Son ödeme'], ['Tutar', 1], ['Ödenen', 1], ['Kalan', 1]];
-      return (b.owner ? '<p class="muted">Ev sahibi olarak yalnızca size düşen katkı payları görünür.</p>' : '') + '<div class="rs-kpis"><div><small>Ödenen</small><b>' + money(b.katki.reduce((x, k) => x + k.paid, 0)) + '</b></div><div><small>Kalan borç</small><b class="' + (tr ? 'warn' : '') + '">' + money(tr) + '</b></div></div>' +
+      return (b.ow ? '<p class="muted">Ev sahibi olarak görüntülüyorsunuz. Ödeme düğmesi yalnızca “ev sahibi öder” işaretli paylarda çıkar.</p>' : '') + '<div class="rs-kpis"><div><small>Ödenen</small><b>' + money(b.katki.reduce((x, k) => x + k.paid, 0)) + '</b></div><div><small>Kalan borç</small><b class="' + (tr ? 'warn' : '') + '">' + money(tr) + '</b></div></div>' +
         table(head, b.katki.map((k) => {
-          const act = cc && k.rest > 0 && !k.prev && !k.o ? '<div class="rs-act">' + claimCell('katki', k.id, 'Katkı payı · ' + k.title, k.rest) + '</div>' : '';
-          return [esc(k.title) + prevNote(k.prev), (k.o ? chip('', 'Ev sahibinde') + '<small class="rs-prev">Ev sahibi tarafından ödenir (sizden istenmez)</small>' : k.state === 'ok' ? chip('ok', 'Ödendi') : k.state === 'part' ? chip('', 'Kısmi') : k.state === 'due' ? chip('warn', 'Borç') : chip('', 'Vadesi gelmedi')) + act, k.due ? fmtD(k.due) : '—', money(k.amount), money(k.paid), money(k.rest)];
+          const act = cc && k.rest > 0 && !k.prev && (b.ow ? !!k.o : !k.o) ? '<div class="rs-act">' + claimCell('katki', k.id, 'Katkı payı · ' + k.title, k.rest) + '</div>' : '';
+          return [esc(k.title) + prevNote(k.prev), (k.o && !b.ow ? chip('', 'Ev sahibinde') + '<small class="rs-prev">Ev sahibi tarafından ödenir (sizden istenmez)</small>' : k.state === 'ok' ? chip('ok', 'Ödendi') : k.state === 'part' ? chip('', 'Kısmi') : k.state === 'due' ? chip('warn', 'Borç') : chip('', 'Vadesi gelmedi')) + act, k.due ? fmtD(k.due) : '—', money(k.amount), money(k.paid), money(k.rest)];
         }));
     }
     function viewIsler(b) {
@@ -284,7 +286,7 @@
     function draw() {
       const b0 = sess.block, tabs = tabsOf(b0), us = unitsOf(), cu = curUnit();
       if (cu) selFid = cu.fid;
-      const b = cu ? Object.assign({}, b0, { flat: cu.flat, aidat: cu.aidat, katki: cu.katki }) : b0;
+      const b = cu ? Object.assign({}, b0, { flat: cu.flat, aidat: cu.aidat, katki: cu.katki, ow: !!cu.ow }) : b0;
       if (!tabs.some((t) => t[0] === tab)) tab = tabs[0][0];
       let body;
       if (panel && panel.type === 'claim') body = panelClaim();
@@ -292,9 +294,9 @@
       else body = tab === 'aidat' ? viewAidat(b) : tab === 'katki' ? viewKatki(b) : tab === 'isler' ? viewIsler(b) : tab === 'rehber' ? viewRehber(b) : tab === 'ozet' ? viewOzet(b) : tab === 'talep' ? viewTalep() : viewHesap(sess);
       const an = (sess.announces || []).filter((a) => a && a.text).map((a) => '<div class="rs-ann" role="note"><b>Duyuru</b> ' + esc(a.text) + (a.at ? ' <small>(' + esc(fmtD(String(a.at).slice(0, 10))) + ')</small>' : '') + '</div>').join('');
       const fl = flash ? '<p class="' + (flash[0] === '!' ? 'rs-err' : 'rs-ok') + '" role="status">' + esc(flash[0] === '!' ? flash.slice(1) : flash) + '</p>' : '';
-      const showSel = us && ['aidat', 'katki', 'talep'].indexOf(tab) >= 0 && !panel, hasDebt = !!((b0.perms || {}).aidat || (b0.perms || {}).katki);
+      const showSel = us && us.length > 1 && ['aidat', 'katki', 'talep'].indexOf(tab) >= 0 && !panel, hasDebt = !!((b0.perms || {}).aidat || (b0.perms || {}).katki);
       const sel = showSel ? (hasDebt ? '<div class="dsum"><span>Toplam güncel borç (' + us.length + ' daire)</span><b class="' + (us.reduce((a, x) => a + unitDebt(x), 0) ? 'warn' : '') + '">' + money(us.reduce((a, x) => a + unitDebt(x), 0)) + '</b></div>' : '') +
-        '<div class="dsec" role="tablist">' + us.map((x) => '<button type="button" role="tab" data-unit="' + esc(x.fid) + '" class="' + (x.fid === selFid ? 'on' : '') + '">Daire ' + esc(x.flat.no) + (hasDebt ? '<small>' + (unitDebt(x) ? 'Borç ' + money(unitDebt(x)) : 'Borç yok') + '</small>' : '') + '</button>').join('') + '</div>' : '';
+        '<div class="dsec" role="tablist">' + us.map((x) => '<button type="button" role="tab" data-unit="' + esc(x.fid) + '" class="' + (x.fid === selFid ? 'on' : '') + '">Daire ' + esc(x.flat.no) + (hasDebt ? '<small>' + (x.ow ? 'Ev sahibi · ' : '') + (unitDebt(x) ? 'Borç ' + money(unitDebt(x)) : 'Borç yok') + '</small>' : '') + '</button>').join('') + '</div>' : '';
       shell('<div class="rs-who"><b>' + esc(us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no + (b.flat.name ? ' · ' + b.flat.name : '') : 'Kullanıcı') + '</b><small>' + (us ? us.length + ' daire · ' : '') + 'Veriler ' + esc(fmtD((b.at || '').slice(0, 10))) + ' tarihli</small></div>' + an + sel +
         '<div class="tabsw" role="tablist">' + tabs.map((t) => '<button type="button" role="tab" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>' + fl + '<div class="rs-body">' + body + '</div>');
       document.getElementById('rs-out').onclick = () => { sess = null; panel = null; flash = ''; drawLogin(); };

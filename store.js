@@ -172,7 +172,7 @@
   function addFlatRaw(f) {
     const o = Object.assign({
       id: uid(), no: '', name: '', role: 'Ev sahibi', phone: '', email: '', people: '', plate: '', moveIn: '',
-      ownerName: '', ownerPhone: '', job: '', emergencyName: '', emergencyPhone: '', startMonth: '', noDues: false, manager: false, note: '', u: nowMs(),
+      ownerName: '', ownerPhone: '', ownerUser: '', job: '', emergencyName: '', emergencyPhone: '', startMonth: '', noDues: false, manager: false, note: '', u: nowMs(),
     }, f);
     db.flats.push(o);
     return o;

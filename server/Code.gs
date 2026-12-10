@@ -250,10 +250,11 @@ function resident(a, b, st) {
       if (!unit) return { ok: false, error: 'nodebt' };
       fid = unit.fid; fno = unit.flat ? String(unit.flat.no) : '';
     }
+    if (unit.ow && kind === 'aidat') return { ok: false, error: 'nodebt' };
     if (kind === 'aidat' && unit.aidat && unit.aidat.rows) {
       for (i = 0; i < unit.aidat.rows.length; i++) if (unit.aidat.rows[i].p === ref && unit.aidat.rows[i].state === 'due') { label = 'Aidat · ' + unit.aidat.rows[i].label; max = Number(unit.aidat.rows[i].amount); }
     } else if (kind === 'katki' && unit.katki) {
-      for (i = 0; i < unit.katki.length; i++) if (unit.katki[i].id === ref && unit.katki[i].rest > 0 && !unit.katki[i].o) { label = 'Katkı payı · ' + unit.katki[i].title; max = Number(unit.katki[i].rest); }
+      for (i = 0; i < unit.katki.length; i++) if (unit.katki[i].id === ref && unit.katki[i].rest > 0 && (unit.ow ? !!unit.katki[i].o : !unit.katki[i].o)) { label = 'Katkı payı · ' + unit.katki[i].title; max = Number(unit.katki[i].rest); }
     }
     if (!label) return { ok: false, error: 'nodebt' };
     var amount = Math.round(Number(b.amount) * 100) / 100;

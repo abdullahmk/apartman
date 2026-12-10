@@ -302,6 +302,7 @@
       fld('Araç plakası', 'plate', f.plate) + '</div>' +
       '<div class="two">' + '<label class="f" data-sec="res"' + hd(stat === 'Ev boş') + '>Giriş tarihi<input type="date" name="moveIn" value="' + esc(f.moveIn || '') + '"></label>' + '<label class="f">Aidat başlangıç ayı<input type="month" name="startMonth" value="' + esc(f.startMonth || '') + '"></label></div>' +
       '<div class="two" data-sec="own"' + hd(stat === 'Ev sahibi') + '>' + fld('Ev sahibi adı soyadı', 'ownerName', f.ownerName) + fld('Ev sahibi telefonu', 'ownerPhone', f.ownerPhone, 'type="tel" inputmode="tel"') + '</div>' +
+      '<label class="f" data-sec="own"' + hd(stat === 'Ev sahibi') + '>Ev sahibi kullanıcısı<select name="ownerUser"><option value="">Yok</option>' + S.users().map((x) => '<option value="' + x.id + '"' + (f.ownerUser === x.id ? ' selected' : '') + '>@' + esc(x.username) + (userFlats(x).length ? ' · Daire ' + esc(userFlats(x).map((y) => y.no).join(' + ')) : '') + '</option>').join('') + '</select><small class="muted">Seçilen kullanıcı bu dairenin aidat ve katkı paylarını kendi ekranında görür. Ödeme düğmesi yalnızca ödeme kime aitse çıkar.</small></label>' +
       '<div class="two">' + fld('Acil durum kişisi', 'emergencyName', f.emergencyName) + fld('Acil durum telefonu', 'emergencyPhone', f.emergencyPhone, 'type="tel" inputmode="tel"') + '</div>' +
       '<label class="f">Not<textarea name="note" rows="2">' + esc(f.note || '') + '</textarea></label>' +
       (isNew ? '' : '<div class="histbox"><div class="histh"><b>Sakin geçmişi</b><span class="histbtns"><button type="button" class="btn ghost" data-act="hist-add" data-id="' + f.id + '">Önceki kişi ekle</button><button type="button" class="btn ghost" data-act="flat-change" data-id="' + f.id + '">Sakin değişti</button></span></div>' +
@@ -827,10 +828,11 @@
   const pendBar = () => { const n = pendingCount(); return n ? '<a class="pendbar" href="#/bekleyenler"><span>' + n + ' bekleyen bildirim / talep var</span><span>Görüntüle ›</span></a>' : ''; };
   const userFlatIds = (u) => (u.flatIds && u.flatIds.length ? u.flatIds : [u.flatId]).filter(Boolean);
   const userFlats = (u) => userFlatIds(u).map((id) => S.flatById(id)).filter((f) => f && !f.del);
+  const ownedBy = (u) => S.flats().filter((f) => f.ownerUser === u.id && f.role === 'Kiracı' && f.name && userFlatIds(u).indexOf(f.id) < 0);
   const flatsSig = (u) => userFlats(u).map((f) => who(f) || '').join('|');
   function userFlatLabel(name, fid) {
     const u = S.users().find((x) => unorm(x.username) === name); if (!u) return '@' + name;
-    const fl = userFlats(u), f = (fid && fl.find((x) => x.id === fid)) || (fl.length > 1 ? null : fl[0]);
+    const fl = userFlats(u).concat(ownedBy(u)), f = (fid && fl.find((x) => x.id === fid)) || (fl.length > 1 ? null : fl[0]);
     if (f) return 'Daire ' + f.no + (who(f) ? ' · ' + who(f) : '');
     return fl.length ? 'Daire ' + fl.map((x) => x.no).join(' + ') : '@' + name;
   }
@@ -840,7 +842,7 @@
   async function srvPush(force) {
     const c = srvCfg(); if (!c.on || !S.users().length) return false;
     const st = S.get().settings, sent = [];
-    const users = S.users().map((u) => { const f = userFlats(u)[0] || S.flatById(u.flatId); if (u.pv) sent.push([u.id, u.pv]); return { username: unorm(u.username), pv: u.pv || undefined, off: !isActive(u), flat: { no: f ? f.no : '', name: f ? who(f) || '' : '' }, flats: userFlats(u).map((x) => ({ id: x.id, no: x.no, name: who(x) || '' })) }; });
+    const users = S.users().map((u) => { const f = userFlats(u)[0] || ownedBy(u)[0] || S.flatById(u.flatId); if (u.pv) sent.push([u.id, u.pv]); return { username: unorm(u.username), pv: u.pv || undefined, off: !isActive(u), flat: { no: f ? f.no : '', name: f ? who(f) || '' : '' }, flats: userFlats(u).concat(ownedBy(u)).map((x) => ({ id: x.id, no: x.no, name: who(x) || '' })) }; });
     const blocks = {}; S.users().forEach((u) => { if (isActive(u)) blocks[unorm(u.username)] = APT.sakin.blockFor(u); });
     const body = { users, blocks, announces: announceList().filter((a) => !annExpired(a)), appUrl: location.origin + location.pathname, apt: st.apartmentName || '' };
     const sig = JSON.stringify(body);
@@ -923,7 +925,7 @@
       let info = '';
       if (cfg.on && L) info = !m ? '<span class="chip warn">Sunucuya henüz gönderilmedi</span>' : !m.hasPw ? '<span class="chip warn">Şifre atanmamış · şifreyi sıfırlayın</span>' : '<small>' + (m.lastLogin ? 'Son giriş: ' + esc(stampMs(m.lastLogin)) : 'Hiç girmedi') + (m.pwChanged ? ' · Şifreyi sakin değiştirdi (' + esc(stampMs(m.pwChanged)) + ')' : '') + '</small>';
       const act = isActive(u);
-      return '<div class="lrow static' + (act ? '' : ' uoff') + '"><span class="who"><b>' + esc('Daire ' + (fl.length ? fl.map((x) => x.no).join(' + ') : '?') + ' · ' + (nm || 'boş')) + (u.ownerOnly ? ' <span class="chip" style="margin-left:6px">Ev sahibi</span>' : '') + ' ' + (act ? '<span class="chip ok" style="margin-left:6px">● Aktif</span>' : '<span class="chip" style="margin-left:6px">● Pasif</span>') + '</b><small>@' + esc(u.username) + ' · ' + esc(u.role) + ' · ' + esc(pl) + '</small>' + (act ? info : '<small class="warn">Giriş yapamaz' + (u.pasifAt ? ' · pasifleştirilme: ' + esc(fmtDate(u.pasifAt)) : '') + '</small>') + warn + '</span><span class="actions"><button type="button" class="btn ghost" data-act="user-toggle" data-id="' + u.id + '">' + (act ? 'Pasifleştir' : 'Etkinleştir') + '</button><button type="button" class="btn ghost" data-act="user-edit" data-id="' + u.id + '">Düzenle</button><button type="button" class="btn ghost" data-act="user-reset" data-id="' + u.id + '">Şifre sıfırla</button></span></div>';
+      return '<div class="lrow static' + (act ? '' : ' uoff') + '"><span class="who"><b>' + esc('Daire ' + (fl.length ? fl.map((x) => x.no).join(' + ') : '?') + ' · ' + (nm || 'boş')) + (ownedBy(u).length ? ' <span class="chip" style="margin-left:6px">Ev sahibi: ' + ownedBy(u).map((x) => x.no).join(', ') + '</span>' : '') + ' ' + (act ? '<span class="chip ok" style="margin-left:6px">● Aktif</span>' : '<span class="chip" style="margin-left:6px">● Pasif</span>') + '</b><small>@' + esc(u.username) + ' · ' + esc(u.role) + ' · ' + esc(pl) + '</small>' + (act ? info : '<small class="warn">Giriş yapamaz' + (u.pasifAt ? ' · pasifleştirilme: ' + esc(fmtDate(u.pasifAt)) : '') + '</small>') + warn + '</span><span class="actions"><button type="button" class="btn ghost" data-act="user-toggle" data-id="' + u.id + '">' + (act ? 'Pasifleştir' : 'Etkinleştir') + '</button><button type="button" class="btn ghost" data-act="user-edit" data-id="' + u.id + '">Düzenle</button><button type="button" class="btn ghost" data-act="user-reset" data-id="' + u.id + '">Şifre sıfırla</button></span></div>';
     }).join('');
     const all = S.logs().map((l) => ({ t: l.t, text: l.text })).concat(((L && L.log) || []).map((l) => ({ t: l.t, text: l.text }))).sort((x, y) => (x.t < y.t ? 1 : -1)).slice(0, 40);
     const logs = all.map((l) => '<div class="lrow static"><span class="who"><b>' + esc(l.text) + '</b><small>' + esc(stampIso(l.t)) + '</small></span></div>').join('');
@@ -948,7 +950,6 @@
       '<div class="f"><span>Daireler <small class="muted">(birden fazla seçilebilir)</small></span>' + (avail.length ? avail.map((f) => '<label class="chk"><input type="checkbox" name="fl" value="' + f.id + '"' + (mine.indexOf(f.id) >= 0 ? ' checked' : '') + '>Daire ' + esc(f.no) + (who(f) ? ' · ' + esc(who(f)) : '') + '</label>').join('') : '<p class="hint">Kullanıcısız daire kalmadı.</p>') + '</div>' +
       '<div class="two"><label class="f">Kullanıcı adı<input name="username" required autocapitalize="off" value="' + esc(u ? u.username : '') + '"></label><label class="f">Rol<select name="role" data-change="user-role">' + Object.keys(ROLE_PERMS).map((r) => '<option' + (u && u.role === r ? ' selected' : '') + '>' + r + '</option>').join('') + '</select></label></div>' +
       (isNew ? '<label class="f">Başlangıç şifresi<input name="password" required minlength="6" value="' + esc(APT.sakin.genPassword()) + '"></label>' : '') +
-      '<label class="chk"><input type="checkbox" name="ownerOnly"' + (u && u.ownerOnly ? ' checked' : '') + '> Ev sahibi olarak <small class="muted">(dairede oturmuyor; yalnızca “ev sahibi öder” işaretli katkı paylarını görür)</small></label>' +
       '<label class="chk"><input type="checkbox" name="active"' + (!u || isActive(u) ? ' checked' : '') + '> Hesap aktif <small class="muted">(pasifken sakin giriş yapamaz; kayıtları ve geçmişi korunur)</small></label>' +
       '<div class="f"><span>Erişebildiği bölümler</span>' + PERM_LABELS.map((x) => '<label class="chk"><input type="checkbox" name="perm_' + x[0] + '"' + (p[x[0]] ? ' checked' : '') + '>' + x[1] + '</label>').join('') + '</div>' +
       '<p class="hint">Sakin hiçbir kaydı değiştiremez. “Ödeme bildirimi ve talep gönderme” açıksa yalnızca bildirim ve talep gönderebilir; ödeme yine sizin onayınızla işlenir.</p>' +
@@ -1062,7 +1063,7 @@
     },
     async 'claim-ok'(fd, form) {
       const c = srvClaim(form.dataset.id); if (!c) return;
-      const u = S.users().find((x) => unorm(x.username) === c.user), fl = u ? userFlats(u) : [], f = c.fid ? fl.find((x) => x.id === c.fid) : fl[0];
+      const u = S.users().find((x) => unorm(x.username) === c.user), fl = u ? userFlats(u).concat(ownedBy(u)) : [], f = c.fid ? fl.find((x) => x.id === c.fid) : fl[0];
       if (!f) return toast('Bu kullanıcının dairesi bulunamadı.');
       const amount = S.parseAmount(fd.get('amount')), date = String(fd.get('date') || '');
       if (!(amount > 0)) return toast('Tutarı yazın.');
@@ -1107,9 +1108,8 @@
       const perms = {}; PERM_LABELS.forEach((x) => { perms[x[0]] = fd.get('perm_' + x[0]) === 'on'; });
       const role = String(fd.get('role') || 'Sakin');
       const flatIds = fd.getAll('fl').filter((x) => S.flatById(x));
-      if (!flatIds.length) return toast('En az bir daire seçin.');
       if (old) {
-        const wantActive = fd.get('active') === 'on', patch = { username, role, perms, ownerOnly: fd.get('ownerOnly') === 'on', flatIds, flatId: flatIds[0], resName: flatIds.map((x) => who(S.flatById(x)) || '').join('|') }; let npw = '';
+        const wantActive = fd.get('active') === 'on', patch = { username, role, perms, flatIds, flatId: flatIds[0], resName: flatIds.map((x) => who(S.flatById(x)) || '').join('|') }; let npw = '';
         if (flatIds.join() !== userFlatIds(old).join()) S.addLog('Kullanıcının daireleri değişti: @' + username + ' (Daire ' + flatIds.map((x) => S.flatById(x).no).join(' + ') + ')');
         if (wantActive !== isActive(old)) { patch.active = wantActive; patch.pasifAt = wantActive ? '' : S.isoDate(S.clock.today()); S.addLog('Kullanıcı ' + (wantActive ? 'etkinleştirildi' : 'pasifleştirildi') + ': @' + username); }
         if (unorm(old.username) !== username) { npw = APT.sakin.genPassword(); patch.pv = await APT.sakin.verifier(username, npw); }
@@ -1119,10 +1119,10 @@
         if (npw) return credsModal('Kullanıcı adı değişti · yeni şifre', nu, npw);
         return toast('Kullanıcı kaydedildi.');
       }
-      const flatId = flatIds[0], fls = flatIds.map((x) => S.flatById(x)), pw = String(fd.get('password') || '');
+      const flatId = flatIds[0] || '', fls = flatIds.map((x) => S.flatById(x)), pw = String(fd.get('password') || '');
       if (pw.length < 6) return toast('Şifre en az 6 karakter olmalı.');
       const pv = await APT.sakin.verifier(username, pw);
-      const u = S.addUser({ flatId, flatIds, ownerOnly: fd.get('ownerOnly') === 'on', username, role, perms, resName: fls.map((x) => who(x) || '').join('|'), pv });
+      const u = S.addUser({ flatId, flatIds, username, role, perms, resName: fls.map((x) => who(x) || '').join('|'), pv });
       S.addLog('Kullanıcı eklendi: @' + username + ' (Daire ' + fls.map((x) => x.no).join(' + ') + ')');
       closeModal(); render(); credsModal('Hesap oluşturuldu', u, pw);
     },
@@ -1174,6 +1174,7 @@
       if (S.flats().some((f) => f.no === no && f.id !== id)) return toast('Bu numarada başka bir daire var.');
       const stRole = fd.get('role'), old = id ? S.flatById(id) : null;
       const data = { no, role: stRole === 'Kiracı' ? 'Kiracı' : 'Ev sahibi', name: String(fd.get('name')).trim(), phone: String(fd.get('phone')).trim(), plate: String(fd.get('plate')).trim(), job: String(fd.get('job') || '').trim(), moveIn: fd.get('moveIn') || '', startMonth: fd.get('startMonth') || '', ownerName: String(fd.get('ownerName')).trim(), ownerPhone: String(fd.get('ownerPhone')).trim(), emergencyName: String(fd.get('emergencyName')).trim(), emergencyPhone: String(fd.get('emergencyPhone')).trim(), note: String(fd.get('note')).trim(), noDues: fd.get('noDues') === 'on' || fd.get('manager') === 'on', manager: fd.get('manager') === 'on' };
+      data.ownerUser = stRole === 'Kiracı' ? String(fd.get('ownerUser') || '') : '';
       if (stRole === 'Ev sahibi') { data.ownerName = ''; data.ownerPhone = ''; }
       if (stRole === 'Ev boş') {
         if (old && (old.name || old.phone)) {
