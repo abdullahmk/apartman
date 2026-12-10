@@ -4,7 +4,7 @@
    Uygulama, aşağıdaki ADMIN_KEY değerini otomatik doldurur; elle değiştirmeyin. */
 
 var ADMIN_KEY = '__ADMIN_KEY__';
-var SERVER_VERSION = 2;
+var SERVER_VERSION = 3;
 var FILE_NAME = 'apartman-sunucu.json';
 var MAX_FAIL = 5;          // art arda yanlış şifre sayısı
 var LOCK_MIN = 15;         // kilit süresi (dakika)
@@ -138,6 +138,7 @@ function admin(a, b, st) {
     for (k in bl) if (bl.hasOwnProperty(k) && seen[k] && !st.users[k].off) st.blocks[k] = bl[k];
     if (b.hasOwnProperty('announce')) st.announce = (b.announce && b.announce.text) ? { text: clip(b.announce.text, 600), at: clip(b.announce.at, 40) } : null;
     if (b.appUrl) st.appUrl = clip(b.appUrl, 300);
+    if (b.apt) st.apt = clip(b.apt, 80);
     return { ok: true, ver: SERVER_VERSION };
   }
   if (a === 'a_list') {
@@ -189,6 +190,7 @@ function canSend(st, name) {
 
 function resident(a, b, st) {
   var n, u, i;
+  if (a === 'info') return { ok: true, apt: st.apt || '' };
   if (a === 'login') {
     n = norm(b.u); u = st.users[n];
     if (!u || !u.h) return { ok: false, error: 'bad' };

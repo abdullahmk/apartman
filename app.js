@@ -806,9 +806,10 @@
   }
   const PERM_LABELS = [['aidat', 'Aidat durumu'], ['katki', 'Katkı payı'], ['isler', 'İşler'], ['rehber', 'Daire rehberi'], ['ozet', 'Genel durum (tüm daireler)'], ['bildir', 'Ödeme bildirimi ve talep gönderme']];
   const ROLE_PERMS = { 'Sakin': { aidat: true, katki: true, isler: true, rehber: true, bildir: true }, 'Denetçi': { aidat: true, katki: true, isler: true, rehber: true, ozet: true, bildir: false } };
-  const residentUrl = () => { const id = APT.sakin.idFromUrl(srvCfg().url); return location.origin + location.pathname.replace(/[^/]*$/, '') + '#/sakin' + (id ? '/' + id : ''); };
+  const cfgSrvId = () => (window.APP_CONFIG || {}).SRV_ID || '';
+  const residentUrl = () => { const id = APT.sakin.idFromUrl(srvCfg().url); return location.origin + location.pathname.replace(/[^/]*$/, '') + '#/sakin' + (id && id !== cfgSrvId() ? '/' + id : ''); };
   /* ---------- sunucu (sakin girişi, bildirimler, talepler) ---------- */
-  const SRV_VER = 2;
+  const SRV_VER = 3;
   const srv = { list: null, err: '', sig: '', timer: null, at: 0 };
   const srvCfg = () => { const s = S.get().settings; return { url: s.srvUrl || '', key: s.srvKey || '', on: !!(s.srvUrl && s.srvKey) }; };
   const srvCall = (action, extra) => { const c = srvCfg(); return APT.sakin.call(c.url, Object.assign({ action, key: c.key }, extra || {})); };
@@ -830,7 +831,7 @@
     const st = S.get().settings, sent = [];
     const users = S.users().map((u) => { const f = S.flatById(u.flatId); if (u.pv) sent.push([u.id, u.pv]); return { username: unorm(u.username), pv: u.pv || undefined, off: !isActive(u), flat: { no: f ? f.no : '', name: f ? who(f) || '' : '' } }; });
     const blocks = {}; S.users().forEach((u) => { if (isActive(u)) blocks[unorm(u.username)] = APT.sakin.blockFor(u); });
-    const body = { users, blocks, announce: st.announce || null, appUrl: location.origin + location.pathname };
+    const body = { users, blocks, announce: st.announce || null, appUrl: location.origin + location.pathname, apt: st.apartmentName || '' };
     const sig = JSON.stringify(body);
     if (!force && sig === srv.sig) return true;
     const r = await srvCall('a_push', body);
@@ -913,6 +914,7 @@
       '<div class="actions"><button type="button" class="btn ghost" data-act="announce-clear">Kaldır</button><span class="spacer"></span><button class="btn primary">Yayınla</button></div></form></section>' : '';
     return '<section class="card"><div class="card-h"><b>Kullanıcılar</b><button type="button" class="btn primary" data-act="user-new">+ Kullanıcı ekle</button></div>' +
       '<p class="hint">Her kullanıcı bir daireye bağlıdır. Sakin yalnızca izin verdiğiniz bölümleri görür; ödeme bildirimi ve talep göndermek dışında hiçbir kaydı değiştiremez.</p>' + (cfg.on ? '<div class="addrbar"><label class="f">Sakin giriş adresi<input id="res-url" readonly value="' + esc(residentUrl()) + '" data-act="res-sel"></label><span class="actions"><button type="button" class="btn ghost" data-act="res-copy">Kopyala</button><button type="button" class="btn ghost" data-act="res-share">Paylaş</button></span></div>' : '') +
+      (cfg.on && APT.sakin.idFromUrl(cfg.url) !== cfgSrvId() ? '<p class="hint warn">Adresin kısa olması için sunucu kodunu ayar dosyasına (<b>config.js</b> → <b>SRV_ID</b>) yazın ve uygulamayı yeniden yükleyin. Kod:<br><b class="wrapurl">' + esc(APT.sakin.idFromUrl(cfg.url)) + '</b></p>' : '') +
       (rows || '<p class="empty">Henüz kullanıcı yok.</p>') + '</section>' +
       '<div class="cols top">' + sv + an + '</div>' +
       '<section class="card"><div class="card-h"><b>İşlem günlüğü</b></div>' + (logs || '<p class="hint">Kayıt yok.</p>') + '</section>';

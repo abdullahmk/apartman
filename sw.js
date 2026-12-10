@@ -1,5 +1,5 @@
 /* Çevrimdışı çalışma: uygulama dosyaları önbelleğe alınır */
-const CACHE = 'apt-v74';
+const CACHE = 'apt-v76';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'store.js', 'sakin.js', 'drive.js', 'config.js', 'server/Code.gs', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
