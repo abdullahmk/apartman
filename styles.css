@@ -436,3 +436,10 @@ button.busy::before { content: ''; display: inline-block; flex: none; width: 13p
 .rs-has{display:block;color:var(--link);font-weight:600;margin-top:2px}.rs-has.no{color:var(--muted);font-weight:400}
 .rs-jobv h3{margin:12px 0 6px;font-size:20px}.rs-jobv h4{margin:16px 0 6px}
 .rs-jnote{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:14px;font-size:16px;line-height:1.5;white-space:pre-wrap}
+
+.rs-theme{display:grid;gap:6px}.rs-theme small{color:var(--muted);font-size:13px}.rs-theme>div{display:flex;gap:6px;flex-wrap:wrap}
+.rs-theme button{flex:1 1 auto;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+.rs-theme button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+
+.rs .tabsw{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.rs .tabsw::-webkit-scrollbar{display:none}.rs .tabsw button{flex:0 0 auto;white-space:nowrap}
+.rs-form + .rs-form{margin-top:12px}

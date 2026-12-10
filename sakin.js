@@ -156,6 +156,7 @@
     const root = document.getElementById('app');
     document.body.classList.add('rs-mode');
     installMeta();
+    if (!(() => { try { return g.localStorage.getItem('apt_theme'); } catch (e) { return ''; } })()) document.documentElement.dataset.theme = 'system';
     let sess = null, tab = '', panel = null, flash = '', url = '', busy = false, lastBtn = null, selFid = '';
     const BUSYTXT = { 'rs-ref': 'Yenileniyor…', data: 'Yenileniyor…', claim: 'Gönderiliyor…', req: 'Gönderiliyor…', chpw: 'Kaydediliyor…' };
     root.addEventListener('click', (e) => { lastBtn = e.target.closest && e.target.closest('button'); }, true);
@@ -239,12 +240,21 @@
             '<small class="rs-prev">' + esc(fmtT(q.at)) + (q.note ? ' · Yönetici notu: ' + esc(q.note) : '') + '</small></div>';
         }).join('') : '<p class="muted">Henüz talep göndermediniz.</p>');
     }
+    const THEMES = [['light', 'Açık'], ['dark', 'Koyu'], ['system', 'Sistemle aynı']];
+    const getTheme = () => lsGet('apt_theme') || 'system';
+    function applyTheme(v) {
+      document.documentElement.dataset.theme = v; lsSet('apt_theme', v);
+      const dark = v === 'dark' || (v === 'system' && g.matchMedia && g.matchMedia('(prefers-color-scheme: dark)').matches);
+      const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#0E1626' : '#13203A');
+    }
+    const themeSel = () => '<div class="rs-theme" role="group" aria-label="Görünüm"><small>Görünüm</small><div>' + THEMES.map((t) => '<button type="button" data-theme="' + t[0] + '" class="' + (getTheme() === t[0] ? 'on' : '') + '" aria-pressed="' + (getTheme() === t[0]) + '">' + t[1] + '</button>').join('') + '</div></div>';
+    const bindTheme = () => root.querySelectorAll('[data-theme]').forEach((el) => { el.onclick = () => { applyTheme(el.dataset.theme); root.querySelectorAll('[data-theme]').forEach((x) => { const on = x.dataset.theme === el.dataset.theme; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); }); }; });
     function viewHesap(s) {
       return '<form id="rs-pw" class="rs-form"><h3>Hesabım</h3><p>Kullanıcı adı: <b>' + esc(s.user) + '</b></p><h3>Şifre değiştir</h3>' +
         '<label class="f">Mevcut şifre<input type="password" name="o" autocomplete="current-password" required></label>' +
         '<label class="f">Yeni şifre<input type="password" name="n1" autocomplete="new-password" minlength="6" required></label>' +
         '<label class="f">Yeni şifre (tekrar)<input type="password" name="n2" autocomplete="new-password" minlength="6" required></label>' +
-        '<div class="actions"><button class="btn primary">Şifreyi değiştir</button></div></form>';
+        '<div class="actions"><button class="btn primary">Şifreyi değiştir</button></div></form>' + '<div class="rs-form">' + themeSel() + '</div>';
     }
     function panelClaim() {
       const p = panel;
@@ -343,6 +353,8 @@
         '<div class="dsec" role="tablist">' + us.map((x) => '<button type="button" role="tab" data-unit="' + esc(x.fid) + '" class="' + (x.fid === selFid ? 'on' : '') + '">Daire ' + esc(x.flat.no) + (hasDebt ? '<small>' + (x.ow ? 'Ev sahibi · ' : '') + (unitDebt(x) ? 'Borç ' + money(unitDebt(x)) : 'Borç yok') + '</small>' : '') + '</button>').join('') + '</div>' : '';
       shell('<div class="rs-who"><b>' + esc(us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no + (b.flat.name ? ' · ' + b.flat.name : '') : 'Kullanıcı') + '</b><small>' + (us ? us.length + ' daire · ' : '') + 'Veriler ' + esc(fmtD((b.at || '').slice(0, 10))) + ' tarihli</small></div>' + an +
         '<div class="tabsw" role="tablist">' + tabs.map((t) => '<button type="button" role="tab" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>' + (sel ? '<div class="rs-selw">' + sel + '</div>' : '') + fl + '<div class="rs-body">' + body + '</div>');
+      bindTheme();
+      const onTab = root.querySelector('.tabsw .on'); if (onTab && onTab.parentNode) onTab.parentNode.scrollLeft = Math.max(0, onTab.offsetLeft - 24);
       document.getElementById('rs-out').onclick = () => { remClear(); sess = null; panel = null; flash = ''; drawLogin(); };
       document.getElementById('rs-ref').onclick = async () => { const r = await act({ action: 'data' }, 'Güncellendi.'); if (r) draw(); };
       root.querySelectorAll('[data-unit]').forEach((el) => { el.onclick = () => { selFid = el.dataset.unit; panel = null; flash = ''; draw(); }; });
