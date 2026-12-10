@@ -487,11 +487,11 @@
     S.updateTask(id, { status: 'done', doneAt: todayIso() });
     render();
     const nt = S.taskById(id);
-    if (nt.suggestExpense !== false && nt.estimate > 0 && !nt.expenseTxId) openModal(taskExpForm(nt)); else toast('İş tamamlandı');
+    if (nt.suggestExpense !== false && !nt.expenseTxId) openModal(taskExpForm(nt)); else toast('İş tamamlandı');
   }
   function taskExpForm(t) {
     return '<form data-form="taskexp" data-id="' + t.id + '"><h2>Gider olarak kaydedilsin mi?</h2><p class="muted">“' + esc(t.title) + '” tamamlandı. Giderini Gelir – Gider\'e ekleyebilirsiniz.</p>' +
-      '<div class="two"><label class="f">Tarih<input type="date" name="date" required value="' + esc(t.doneAt || todayIso()) + '"></label><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required value="' + esc(String(t.estimate).replace('.', ',')) + '"></label></div>' +
+      '<div class="two"><label class="f">Tarih<input type="date" name="date" required value="' + esc(t.doneAt || todayIso()) + '"></label><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required placeholder="Tutarı yazın" value="' + esc(t.estimate > 0 ? String(t.estimate).replace('.', ',') : '') + '"></label></div>' +
       '<label class="f">Kategori<select name="category">' + GIDER_CATS.map((c) => '<option' + (c === 'Bakım – Onarım' ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label>' +
       '<label class="f">Açıklama<input name="description" value="' + esc(t.title) + '"></label>' +
       '<div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="task-exp-skip" data-id="' + t.id + '">Hayır, kaydetme</button><button class="btn primary">Gider olarak kaydet</button></div></form>';
@@ -808,11 +808,12 @@
   const ROLE_PERMS = { 'Sakin': { aidat: true, katki: true, isler: true, rehber: true, bildir: true }, 'Denetçi': { aidat: true, katki: true, isler: true, rehber: true, ozet: true, bildir: false } };
   const residentUrl = () => { const id = APT.sakin.idFromUrl(srvCfg().url); return location.origin + location.pathname.replace(/[^/]*$/, '') + '#/sakin' + (id ? '/' + id : ''); };
   /* ---------- sunucu (sakin girişi, bildirimler, talepler) ---------- */
-  const SRV_VER = 1;
+  const SRV_VER = 2;
   const srv = { list: null, err: '', sig: '', timer: null, at: 0 };
   const srvCfg = () => { const s = S.get().settings; return { url: s.srvUrl || '', key: s.srvKey || '', on: !!(s.srvUrl && s.srvKey) }; };
   const srvCall = (action, extra) => { const c = srvCfg(); return APT.sakin.call(c.url, Object.assign({ action, key: c.key }, extra || {})); };
   const unorm = (x) => APT.sakin.norm(x);
+  const isActive = (u) => u.active !== false;
   const stampMs = (ms) => { if (!ms) return ''; const d = new Date(ms); return fmtDate(S.isoDate(d)) + ' ' + S.pad(d.getHours()) + ':' + S.pad(d.getMinutes()); };
   const stampIso = (t) => stampMs(Date.parse(t));
   function pendingCount() {
@@ -827,8 +828,8 @@
   async function srvPush(force) {
     const c = srvCfg(); if (!c.on || !S.users().length) return false;
     const st = S.get().settings, sent = [];
-    const users = S.users().map((u) => { const f = S.flatById(u.flatId); if (u.pv) sent.push([u.id, u.pv]); return { username: unorm(u.username), pv: u.pv || undefined, flat: { no: f ? f.no : '', name: f ? who(f) || '' : '' } }; });
-    const blocks = {}; S.users().forEach((u) => { blocks[unorm(u.username)] = APT.sakin.blockFor(u); });
+    const users = S.users().map((u) => { const f = S.flatById(u.flatId); if (u.pv) sent.push([u.id, u.pv]); return { username: unorm(u.username), pv: u.pv || undefined, off: !isActive(u), flat: { no: f ? f.no : '', name: f ? who(f) || '' : '' } }; });
+    const blocks = {}; S.users().forEach((u) => { if (isActive(u)) blocks[unorm(u.username)] = APT.sakin.blockFor(u); });
     const body = { users, blocks, announce: st.announce || null, appUrl: location.origin + location.pathname };
     const sig = JSON.stringify(body);
     if (!force && sig === srv.sig) return true;
@@ -888,7 +889,8 @@
       const pl = PERM_LABELS.filter((p) => (u.perms || {})[p[0]]).map((p) => p[1]).join(', ') || 'yetki yok';
       let info = '';
       if (cfg.on && L) info = !m ? '<span class="chip warn">Sunucuya henüz gönderilmedi</span>' : !m.hasPw ? '<span class="chip warn">Şifre atanmamış · şifreyi sıfırlayın</span>' : '<small>' + (m.lastLogin ? 'Son giriş: ' + esc(stampMs(m.lastLogin)) : 'Hiç girmedi') + (m.pwChanged ? ' · Şifreyi sakin değiştirdi (' + esc(stampMs(m.pwChanged)) + ')' : '') + '</small>';
-      return '<div class="lrow static"><span class="who"><b>' + esc('Daire ' + (f ? f.no : '?') + ' · ' + (nm || 'boş')) + '</b><small>@' + esc(u.username) + ' · ' + esc(u.role) + ' · ' + esc(pl) + '</small>' + info + warn + '</span><span class="actions"><button type="button" class="btn ghost" data-act="user-edit" data-id="' + u.id + '">Düzenle</button><button type="button" class="btn ghost" data-act="user-reset" data-id="' + u.id + '">Şifre sıfırla</button></span></div>';
+      const act = isActive(u);
+      return '<div class="lrow static' + (act ? '' : ' uoff') + '"><span class="who"><b>' + esc('Daire ' + (f ? f.no : '?') + ' · ' + (nm || 'boş')) + ' ' + (act ? '<span class="chip ok" style="margin-left:6px">● Aktif</span>' : '<span class="chip" style="margin-left:6px">● Pasif</span>') + '</b><small>@' + esc(u.username) + ' · ' + esc(u.role) + ' · ' + esc(pl) + '</small>' + (act ? info : '<small class="warn">Giriş yapamaz' + (u.pasifAt ? ' · pasifleştirilme: ' + esc(fmtDate(u.pasifAt)) : '') + '</small>') + warn + '</span><span class="actions"><button type="button" class="btn ghost" data-act="user-toggle" data-id="' + u.id + '">' + (act ? 'Pasifleştir' : 'Etkinleştir') + '</button><button type="button" class="btn ghost" data-act="user-edit" data-id="' + u.id + '">Düzenle</button><button type="button" class="btn ghost" data-act="user-reset" data-id="' + u.id + '">Şifre sıfırla</button></span></div>';
     }).join('');
     const all = S.logs().map((l) => ({ t: l.t, text: l.text })).concat(((L && L.log) || []).map((l) => ({ t: l.t, text: l.text }))).sort((x, y) => (x.t < y.t ? 1 : -1)).slice(0, 40);
     const logs = all.map((l) => '<div class="lrow static"><span class="who"><b>' + esc(l.text) + '</b><small>' + esc(stampIso(l.t)) + '</small></span></div>').join('');
@@ -912,6 +914,7 @@
       '<label class="f">Daire<select name="flatId"' + (isNew ? '' : ' disabled') + '>' + avail.map((f) => '<option value="' + f.id + '"' + (u && u.flatId === f.id ? ' selected' : '') + '>Daire ' + esc(f.no) + (who(f) ? ' · ' + esc(who(f)) : '') + '</option>').join('') + '</select></label>' +
       '<div class="two"><label class="f">Kullanıcı adı<input name="username" required autocapitalize="off" value="' + esc(u ? u.username : '') + '"></label><label class="f">Rol<select name="role" data-change="user-role">' + Object.keys(ROLE_PERMS).map((r) => '<option' + (u && u.role === r ? ' selected' : '') + '>' + r + '</option>').join('') + '</select></label></div>' +
       (isNew ? '<label class="f">Başlangıç şifresi<input name="password" required minlength="6" value="' + esc(APT.sakin.genPassword()) + '"></label>' : '') +
+      '<label class="chk"><input type="checkbox" name="active"' + (!u || isActive(u) ? ' checked' : '') + '> Hesap aktif <small class="muted">(pasifken sakin giriş yapamaz; kayıtları ve geçmişi korunur)</small></label>' +
       '<div class="f"><span>Erişebildiği bölümler</span>' + PERM_LABELS.map((x) => '<label class="chk"><input type="checkbox" name="perm_' + x[0] + '"' + (p[x[0]] ? ' checked' : '') + '>' + x[1] + '</label>').join('') + '</div>' +
       '<p class="hint">Sakin hiçbir kaydı değiştiremez. “Ödeme bildirimi ve talep gönderme” açıksa yalnızca bildirim ve talep gönderebilir; ödeme yine sizin onayınızla işlenir.</p>' +
       '<div class="actions">' + (isNew ? '' : '<button type="button" class="btn ghost danger" data-act="user-del" data-id="' + u.id + '">Sil</button>') + '<span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button><button class="btn primary">Kaydet</button></div></form>';
@@ -1057,7 +1060,8 @@
       const perms = {}; PERM_LABELS.forEach((x) => { perms[x[0]] = fd.get('perm_' + x[0]) === 'on'; });
       const role = String(fd.get('role') || 'Sakin');
       if (old) {
-        const patch = { username, role, perms }; let npw = '';
+        const wantActive = fd.get('active') === 'on', patch = { username, role, perms }; let npw = '';
+        if (wantActive !== isActive(old)) { patch.active = wantActive; patch.pasifAt = wantActive ? '' : S.isoDate(S.clock.today()); S.addLog('Kullanıcı ' + (wantActive ? 'etkinleştirildi' : 'pasifleştirildi') + ': @' + username); }
         if (unorm(old.username) !== username) { npw = APT.sakin.genPassword(); patch.pv = await APT.sakin.verifier(username, npw); }
         const nu = S.updateUser(id, patch);
         S.addLog('Kullanıcı güncellendi: @' + username);
@@ -1148,7 +1152,7 @@
       let saved;
       if (old) saved = S.updateTask(id, data); else saved = S.addTask(data);
       closeModal(); render();
-      if (becameDone && saved.suggestExpense !== false && saved.estimate > 0 && !saved.expenseTxId) openModal(taskExpForm(saved)); else toast('İş kaydedildi');
+      if (becameDone && saved.suggestExpense !== false && !saved.expenseTxId) openModal(taskExpForm(saved)); else toast('İş kaydedildi');
     },
     taskexp(fd, form) {
       const t = S.taskById(form.dataset.id);
@@ -1283,6 +1287,13 @@
       const nu = S.updateUser(u.id, { pv, resName: f ? who(f) || '' : '' });
       S.addLog('Şifre sıfırlandı: @' + u.username);
       render(); credsModal('Şifre sıfırlandı', nu, pw);
+    },
+    'user-toggle'(el) {
+      const u = S.userById(el.dataset.id); if (!u) return;
+      const on = !isActive(u);
+      S.updateUser(u.id, { active: on, pasifAt: on ? '' : S.isoDate(S.clock.today()) });
+      S.addLog('Kullanıcı ' + (on ? 'etkinleştirildi' : 'pasifleştirildi') + ': @' + u.username);
+      render(); toast('@' + u.username + (on ? ' etkinleştirildi.' : ' pasifleştirildi, giriş yapamaz.'));
     },
     async 'srv-setup'() {
       const cfg = srvCfg(); let key = cfg.key;

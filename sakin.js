@@ -92,6 +92,7 @@
     net: 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.',
     nourl: 'Sunucu adresi bulunamadı. Yöneticinizin verdiği giriş adresini kullanın.',
     session: 'Oturum süresi doldu, lütfen yeniden giriş yapın.',
+    off: 'Hesabınız pasif. Yöneticinize başvurun.',
     perm: 'Bu işlem için yetkiniz yok.',
     nodebt: 'Bu kalem için bildirim yapılamaz (borç görünmüyor).',
     amount: 'Tutar borçtan büyük olamaz.',
@@ -243,7 +244,7 @@
       if (busy) return null; busy = true;
       const r = await call(url, Object.assign({ token: sess.token }, body));
       busy = false;
-      if (!r.ok && r.error === 'session') { sess = null; drawLogin(ERR.session); return null; }
+      if (!r.ok && (r.error === 'session' || r.error === 'off')) { sess = null; drawLogin(ERR[r.error]); return null; }
       if (r.ok) { apply(r); flash = okMsg || ''; } else flash = '!' + errText(r);
       return r;
     }

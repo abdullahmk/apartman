@@ -4,7 +4,7 @@
    Uygulama, aşağıdaki ADMIN_KEY değerini otomatik doldurur; elle değiştirmeyin. */
 
 var ADMIN_KEY = '__ADMIN_KEY__';
-var SERVER_VERSION = 1;
+var SERVER_VERSION = 2;
 var FILE_NAME = 'apartman-sunucu.json';
 var MAX_FAIL = 5;          // art arda yanlış şifre sayısı
 var LOCK_MIN = 15;         // kilit süresi (dakika)
@@ -124,6 +124,8 @@ function admin(a, b, st) {
       var r = st.users[n];
       if (!r) r = st.users[n] = { created: Date.now(), fail: 0, lock: 0, lastLogin: 0, pwChanged: 0 };
       r.flat = { no: clip(us[i].flat && us[i].flat.no, 20), name: clip(us[i].flat && us[i].flat.name, 80) };
+      r.off = !!us[i].off;
+      if (r.off) delete st.blocks[n];
       if (us[i].pv) {
         r.salt = newId() + newId();
         r.h = sha(r.salt + String(us[i].pv));
@@ -133,14 +135,14 @@ function admin(a, b, st) {
     }
     for (k in st.users) if (st.users.hasOwnProperty(k) && !seen[k]) { delete st.users[k]; delete st.blocks[k]; }
     var bl = b.blocks || {};
-    for (k in bl) if (bl.hasOwnProperty(k) && seen[k]) st.blocks[k] = bl[k];
+    for (k in bl) if (bl.hasOwnProperty(k) && seen[k] && !st.users[k].off) st.blocks[k] = bl[k];
     if (b.hasOwnProperty('announce')) st.announce = (b.announce && b.announce.text) ? { text: clip(b.announce.text, 600), at: clip(b.announce.at, 40) } : null;
     if (b.appUrl) st.appUrl = clip(b.appUrl, 300);
     return { ok: true, ver: SERVER_VERSION };
   }
   if (a === 'a_list') {
     var um = {};
-    for (k in st.users) if (st.users.hasOwnProperty(k)) um[k] = { hasPw: !!st.users[k].h, lastLogin: st.users[k].lastLogin || 0, pwChanged: st.users[k].pwChanged || 0 };
+    for (k in st.users) if (st.users.hasOwnProperty(k)) um[k] = { off: !!st.users[k].off, hasPw: !!st.users[k].h, lastLogin: st.users[k].lastLogin || 0, pwChanged: st.users[k].pwChanged || 0 };
     return { ok: true, ver: SERVER_VERSION, now: Date.now(), claims: st.claims.slice(-200), reqs: st.reqs.slice(-200), users: um, log: st.log.slice(-60) };
   }
   if (a === 'a_claim') {
@@ -190,6 +192,7 @@ function resident(a, b, st) {
   if (a === 'login') {
     n = norm(b.u); u = st.users[n];
     if (!u || !u.h) return { ok: false, error: 'bad' };
+    if (u.off) { if (sha(u.salt + String(b.v || '')) === u.h) return { ok: false, error: 'off' }; return { ok: false, error: 'bad' }; }
     if ((u.lock || 0) > Date.now()) return { ok: false, error: 'locked', until: u.lock };
     if (sha(u.salt + String(b.v || '')) !== u.h) {
       u.fail = (u.fail || 0) + 1;
@@ -203,6 +206,7 @@ function resident(a, b, st) {
   n = whoIs(st, b.token);
   if (!n) return { ok: false, error: 'session' };
   u = st.users[n];
+  if (u.off) return { ok: false, error: 'off' };
   if (a === 'data') return payload(st, n);
   if (a === 'chpw') {
     var nv = String(b.nv || '');

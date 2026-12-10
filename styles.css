@@ -390,3 +390,5 @@ body.rs-mode #app { display: block; }
 .rs-form textarea { width: 100%; }
 .rs-act { margin-top: 6px; }
 .rs-act small { display: block; }
+.lrow.uoff .who > b, .lrow.uoff .who > small { opacity: .6; }
+.lrow.uoff .who > small.warn { opacity: 1; }
