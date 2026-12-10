@@ -222,7 +222,7 @@
   }
   const removeTask = (id) => updateTask(id, { del: true });
   /* kullanıcı hesapları (sakin görünümü) ve işlem günlüğü */
-  function addUser(x) { const o = Object.assign({ id: uid(), flatId: '', username: '', role: 'Sakin', perms: {}, pv: '', resName: '', u: nowMs() }, x); db.users.push(o); commit(); return o; }
+  function addUser(x) { const o = Object.assign({ id: uid(), flatId: '', flatIds: [], username: '', role: 'Sakin', perms: {}, pv: '', resName: '', u: nowMs() }, x); db.users.push(o); commit(); return o; }
   function updateUser(id, p) { const t = db.users.find((y) => y.id === id); if (!t) return null; Object.assign(t, p, { u: stamp(t.u) }); commit(); return t; }
   const removeUser = (id) => updateUser(id, { del: true });
   const users = () => db.users.filter((y) => !y.del);
@@ -267,6 +267,7 @@
   const sharePayments = (t, flatId) => db.tx.filter((x) => !x.del && x.type === 'gelir' && x.category === 'Katkı payı' && x.taskId === t.id && x.flatId === flatId);
   const sharePaid = (t, flatId) => sharePayments(t, flatId).reduce((a, x) => a + (Number(x.amount) || 0), 0);
   const shareDate = (t) => { const d = t.status === 'done' && t.doneAt ? t.doneAt : '', v = t.share.due || ''; return d && v ? (d < v ? d : v) : (d || v || isoDate(clock.today())); };
+  const shareOwnerPays = (t, f) => !!(t.share && t.share.ownerPays) && f.role === 'Kiracı' && !!f.name;
   const shareOverdue = (t) => !t.share.due || isoDate(clock.today()) > t.share.due;
   function shareState(t, f) {
     const amount = Number(t.share.amount) || 0, paid = sharePaid(t, f.id), rest = Math.max(0, amount - paid);
@@ -428,7 +429,7 @@
     revision, clock, uid, pad, ymOf, isoDate, curYm, addMonths, monthsBetween, monthName, monthShort, monthLabel, MONTHS, MONTHS_SHORT,
     money, parseAmount, DEFAULT_TEMPLATE,
     get, meta, setMeta, markSynced, onChange, serialize, merge, replaceData, backupLocal, normalize,
-    residentFor, residentForDate, shareTasks, shareDate, shareFlats, sharePayments, sharePaid, shareState, shareSummary, shareDebts, updateSettings, setup, addFlat, updateFlat, removeFlat, flats, flatById,
+    residentFor, residentForDate, shareTasks, shareDate, shareFlats, sharePayments, sharePaid, shareState, shareOwnerPays, shareSummary, shareDebts, updateSettings, setup, addFlat, updateFlat, removeFlat, flats, flatById,
     addTx, updateTx, removeTx, txs, addTask, updateTask, removeTask, tasks, taskById, addUser, updateUser, removeUser, users, userById, addLog, logs,
     dueDate, isOverdue, paidSet, flatStart, flatLate, lateSplit, managerFlat, debtors, monthSummary, balance, lastMonths, yearMonths, categoryTotals,
     periodsLabel, contactOf, fillTemplate, normalizePhone, waUrl, sentKey, sentFor, logSent,

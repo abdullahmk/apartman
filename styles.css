@@ -407,3 +407,12 @@ body.rs-mode #app { display: block; }
 button.busy { pointer-events: none; opacity: .9; }
 button.busy::before { content: ''; display: inline-block; flex: none; width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spn .7s linear infinite; margin-right: 8px; vertical-align: -2px; }
 @media (prefers-reduced-motion: reduce) { button.busy::before { animation-duration: 1.6s; } }
+
+/* çoklu daire seçici */
+.dsec { display: flex; gap: 8px; margin: 0 0 10px; }
+.dsec button { flex: 1; min-height: 46px; border-radius: 10px; border: 1px solid var(--border2); background: var(--surface); color: var(--text); font-weight: 700; font-size: 14px; line-height: 1.2; padding: 6px 10px; cursor: pointer; }
+.dsec button small { display: block; font-weight: 500; font-size: 11px; opacity: .75; }
+.dsec button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.dsum { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border2); border-radius: 10px; padding: 9px 12px; margin: 0 0 10px; font-size: 13px; }
+.dsum b { font-size: 15px; }
+.dsum b.warn { color: var(--warn, #f0b05a); }

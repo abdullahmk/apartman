@@ -463,6 +463,7 @@
     return '<div class="sharebox"><label class="chk"><input type="checkbox" name="shareOn" data-change="share-toggle"' + (sh ? ' checked' : '') + '> Daire başı katkı payı al</label>' +
       '<div data-sec="sharef"' + (sh ? '' : ' hidden') + '>' + prog +
       '<div class="two"><label class="f">Daire başı tutar (₺)<input name="shareAmount" inputmode="decimal" value="' + (sh && sh.amount > 0 ? esc(String(sh.amount).replace('.', ',')) : '') + '" placeholder="₺"></label><label class="f">Son ödeme tarihi<input type="date" name="shareDue" value="' + esc((sh && sh.due) || '') + '"></label></div>' +
+      '<label class="chk"><input type="checkbox" name="ownerPays"' + (sh && sh.ownerPays ? ' checked' : '') + '> Kiracılı dairelerde bu payı ev sahibi öder</label><p class="muted">Ev sahibi dairede oturuyorsa fark olmaz, pay oturan kişiye (ev sahibine) yazılır. Kiracı oturan dairelerde pay ev sahibine yazılır; kiracıdan istenmez.</p>' +
       '<details class="exempt"><summary>Kapsam dışı daireler' + (ex.length ? ' (' + ex.length + ')' : '') + '</summary><div class="exgrid">' + flats.map((f) => '<label class="chk"><input type="checkbox" name="exempt" value="' + f.id + '"' + (ex.indexOf(f.id) >= 0 ? ' checked' : '') + '> Daire ' + esc(f.no) + (who(f) ? ' · ' + esc(who(f)) : '') + '</label>').join('') + '</div></details>' +
       '<p class="muted">Tutar her daire için eşittir. Aidat takibi dışındaki daireler otomatik kapsam dışıdır. Önceki sakin ayrımı için tamamlanma tarihi ile son ödeme tarihinden hangisi önceyse, o tarihte dairede oturan kişi borçlu sayılır.' + (sh ? ' · ' + S.shareSummary(t).n + ' daire × ' + money(sh.amount) + ' = ' + money(S.shareSummary(t).target) : '') + '</p></div></div>';
   }
@@ -521,7 +522,8 @@
         if (st.overdue) restSum += st.rest;
         const pr = (st.state === 'due' || st.state === 'part') ? S.residentForDate(f, S.shareDate(t)) : null;
         const lab = st.state === 'ok' ? 'Öd.' : st.state === 'part' ? money(st.paid) + ' / ' + money(st.amount) + '<small>kısmi</small>' : st.state === 'due' ? 'Borç' : '–';
-        return '<td><button class="cell ' + (st.state === 'ok' ? 'ok' : st.state === 'part' ? 'part' : st.state === 'due' ? 'due' : 'fut') + (pr ? ' prev' : '') + '" data-act="share-pay" data-task="' + t.id + '" data-flat="' + f.id + '"' + (pr ? ' title="' + prevTag(pr) + ': ' + esc(pr.name || 'isimsiz') + '"' : '') + ' aria-label="Daire ' + esc(f.no) + ' ' + esc(t.title) + '">' + lab + '</button></td>';
+        const lab2 = lab + (S.shareOwnerPays(t, f) && st.state !== 'ok' && st.state !== 'part' ? '<small>ev sahibi</small>' : '');
+        return '<td><button class="cell ' + (st.state === 'ok' ? 'ok' : st.state === 'part' ? 'part' : st.state === 'due' ? 'due' : 'fut') + (pr ? ' prev' : '') + '" data-act="share-pay" data-task="' + t.id + '" data-flat="' + f.id + '"' + (pr ? ' title="' + prevTag(pr) + ': ' + esc(pr.name || 'isimsiz') + '"' : '') + ' aria-label="Daire ' + esc(f.no) + ' ' + esc(t.title) + '">' + lab2 + '</button></td>';
       }).join('');
       return '<tr><th scope="row"><b>' + esc(f.no) + '</b> · ' + (who(f) ? '<button type="button" class="skname" data-act="flat-info" data-id="' + f.id + '">' + esc(who(f)) + '</button>' : '—') + '</th>' + cells + '<td class="tot ' + (restSum ? 'warn' : '') + '">' + (restSum ? money(restSum) : '—') + '</td></tr>';
     }).join('') || '<tr><td colspan="' + (tasks.length + 2) + '" class="empty">Eşleşen daire yok.</td></tr>';
@@ -542,6 +544,7 @@
     const st = S.shareState(t, f), pays = S.sharePayments(t, f.id).sort((a, b) => (a.date < b.date ? -1 : 1));
     const pr = S.residentForDate(f, S.shareDate(t));
     return '<form data-form="sharepay" data-flat="' + f.id + '" data-task="' + t.id + '"><h2>Daire ' + esc(f.no) + ' · ' + esc(t.title) + '</h2><p class="sub">' + (pr ? '<b>' + prevTag(pr) + ': ' + esc(pr.name || 'isimsiz') + '</b>' + (who(f) ? ' · şimdiki sakin: ' + esc(who(f)) : '') : (who(f) ? esc(who(f)) : '')) + ' · Katkı payı ' + money(st.amount) + (t.share.due ? ' · son ödeme ' + fmtDate(t.share.due) : '') + '</p>' +
+      (S.shareOwnerPays(t, f) ? '<p class="hint">Kiracılı daire: bu pay ev sahibine yazılır (kiracıdan istenmez).</p>' : '') +
       (st.rest <= 0 ? '<div class="debtbox ok"><span>Tamamı ödenmiş</span><b>' + money(st.paid) + '</b></div>' : '<div class="debtbox"><span>Kalan' + (st.paid > 0 ? ' · ödenen ' + money(st.paid) : '') + '</span><b>' + money(st.rest) + '</b></div>') +
       (pays.length ? '<div class="histbox"><b>Yapılan ödemeler</b>' + pays.map((x) => '<div class="histrow"><div class="histline"><b>' + money(x.amount) + '</b><span>' + esc(fmtDate(x.date)) + '</span><button type="button" class="histdel" data-act="share-del" data-id="' + x.id + '" data-flat="' + f.id + '" data-task="' + t.id + '">Sil</button></div></div>').join('') + '</div>' : '') +
       '<div class="two"><label class="f">Ödeme tarihi<input type="date" name="date" required value="' + todayIso() + '"></label><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required value="' + (st.rest > 0 ? esc(String(st.rest).replace('.', ',')) : '') + '"></label></div>' +
@@ -809,7 +812,7 @@
   const cfgSrvId = () => (window.APP_CONFIG || {}).SRV_ID || '';
   const residentUrl = () => { const id = APT.sakin.idFromUrl(srvCfg().url); return location.origin + location.pathname.replace(/[^/]*$/, '') + '#/sakin' + (id && id !== cfgSrvId() ? '/' + id : ''); };
   /* ---------- sunucu (sakin girişi, bildirimler, talepler) ---------- */
-  const SRV_VER = 4;
+  const SRV_VER = 6;
   const srv = { list: null, err: '', sig: '', timer: null, at: 0 };
   const srvCfg = () => { const s = S.get().settings; return { url: s.srvUrl || '', key: s.srvKey || '', on: !!(s.srvUrl && s.srvKey) }; };
   const srvCall = (action, extra) => { const c = srvCfg(); return APT.sakin.call(c.url, Object.assign({ action, key: c.key }, extra || {})); };
@@ -822,9 +825,14 @@
     return L.claims.filter((c) => c.status === 'bekliyor').length + L.reqs.filter((q) => q.status === 'alindi').length;
   }
   const pendBar = () => { const n = pendingCount(); return n ? '<a class="pendbar" href="#/bekleyenler"><span>' + n + ' bekleyen bildirim / talep var</span><span>Görüntüle ›</span></a>' : ''; };
-  function userFlatLabel(name) {
-    const u = S.users().find((x) => unorm(x.username) === name), f = u && S.flatById(u.flatId);
-    return f ? 'Daire ' + f.no + (who(f) ? ' · ' + who(f) : '') : '@' + name;
+  const userFlatIds = (u) => (u.flatIds && u.flatIds.length ? u.flatIds : [u.flatId]).filter(Boolean);
+  const userFlats = (u) => userFlatIds(u).map((id) => S.flatById(id)).filter((f) => f && !f.del);
+  const flatsSig = (u) => userFlats(u).map((f) => who(f) || '').join('|');
+  function userFlatLabel(name, fid) {
+    const u = S.users().find((x) => unorm(x.username) === name); if (!u) return '@' + name;
+    const fl = userFlats(u), f = (fid && fl.find((x) => x.id === fid)) || (fl.length > 1 ? null : fl[0]);
+    if (f) return 'Daire ' + f.no + (who(f) ? ' · ' + who(f) : '');
+    return fl.length ? 'Daire ' + fl.map((x) => x.no).join(' + ') : '@' + name;
   }
   const announceList = () => { const st = S.get().settings; return Array.isArray(st.announces) ? st.announces : (st.announce && st.announce.text ? [{ id: 'a0', text: st.announce.text, at: st.announce.at || '', until: '' }] : []); };
   const saveAnnounces = (l) => S.updateSettings({ announces: l, announce: null });
@@ -832,7 +840,7 @@
   async function srvPush(force) {
     const c = srvCfg(); if (!c.on || !S.users().length) return false;
     const st = S.get().settings, sent = [];
-    const users = S.users().map((u) => { const f = S.flatById(u.flatId); if (u.pv) sent.push([u.id, u.pv]); return { username: unorm(u.username), pv: u.pv || undefined, off: !isActive(u), flat: { no: f ? f.no : '', name: f ? who(f) || '' : '' } }; });
+    const users = S.users().map((u) => { const f = userFlats(u)[0] || S.flatById(u.flatId); if (u.pv) sent.push([u.id, u.pv]); return { username: unorm(u.username), pv: u.pv || undefined, off: !isActive(u), flat: { no: f ? f.no : '', name: f ? who(f) || '' : '' }, flats: userFlats(u).map((x) => ({ id: x.id, no: x.no, name: who(x) || '' })) }; });
     const blocks = {}; S.users().forEach((u) => { if (isActive(u)) blocks[unorm(u.username)] = APT.sakin.blockFor(u); });
     const body = { users, blocks, announces: announceList().filter((a) => !annExpired(a)), appUrl: location.origin + location.pathname, apt: st.apartmentName || '' };
     const sig = JSON.stringify(body);
@@ -896,10 +904,10 @@
     if (!L) return hd + annCard() + '<section class="card"><p class="empty">' + esc(srv.err || 'Yükleniyor…') + '</p></section>';
     const cl = L.claims.slice().reverse(), rq = L.reqs.slice().reverse();
     const pend = cl.filter((c) => c.status === 'bekliyor'), open = rq.filter((q) => q.status === 'alindi' || q.status === 'islemde');
-    const pr = pend.map((c) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(c.user)) + ' · ' + esc(c.label) + '</b><small>' + money(c.amount) + ' · ' + esc(stampMs(c.at)) + (c.note ? ' · Not: ' + esc(c.note) : '') + '</small></span><span class="actions"><button type="button" class="btn primary" data-act="claim-ok" data-id="' + c.id + '">Onayla</button><button type="button" class="btn ghost danger" data-act="claim-red" data-id="' + c.id + '">Reddet</button></span></div>').join('');
-    const rr = open.map((q) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(q.user)) + ' · <span class="tag">' + esc(q.topic) + '</span> ' + esc(q.title) + '</b><small>' + esc(stampMs(q.at)) + ' · ' + esc(REQ_ST[q.status] || q.status) + (q.text ? ' · ' + esc(q.text) : '') + (q.note ? ' · Not: ' + esc(q.note) : '') + '</small></span><span class="actions"><button type="button" class="btn ghost" data-act="req-open" data-id="' + q.id + '">Yönet</button></span></div>').join('');
-    const hist = cl.filter((c) => c.status !== 'bekliyor').slice(0, 6).map((c) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(c.user)) + ' · ' + esc(c.label) + '</b><small>' + money(c.amount) + ' · ' + (c.status === 'onay' ? 'Onaylandı' : 'Reddedildi' + (c.reason ? ': ' + esc(c.reason) : '')) + ' · ' + esc(stampMs(c.decidedAt || c.at)) + '</small></span></div>').join('') +
-      rq.filter((q) => q.status === 'cozuldu' || q.status === 'red').slice(0, 6).map((q) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(q.user)) + ' · ' + esc(q.title) + '</b><small>' + esc(REQ_ST[q.status]) + ' · ' + esc(stampMs(q.upd || q.at)) + '</small></span></div>').join('');
+    const pr = pend.map((c) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(c.user, c.fid)) + ' · ' + esc(c.label) + '</b><small>' + money(c.amount) + ' · ' + esc(stampMs(c.at)) + (c.note ? ' · Not: ' + esc(c.note) : '') + '</small></span><span class="actions"><button type="button" class="btn primary" data-act="claim-ok" data-id="' + c.id + '">Onayla</button><button type="button" class="btn ghost danger" data-act="claim-red" data-id="' + c.id + '">Reddet</button></span></div>').join('');
+    const rr = open.map((q) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(q.user, q.fid)) + ' · <span class="tag">' + esc(q.topic) + '</span> ' + esc(q.title) + '</b><small>' + esc(stampMs(q.at)) + ' · ' + esc(REQ_ST[q.status] || q.status) + (q.text ? ' · ' + esc(q.text) : '') + (q.note ? ' · Not: ' + esc(q.note) : '') + '</small></span><span class="actions"><button type="button" class="btn ghost" data-act="req-open" data-id="' + q.id + '">Yönet</button></span></div>').join('');
+    const hist = cl.filter((c) => c.status !== 'bekliyor').slice(0, 6).map((c) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(c.user, c.fid)) + ' · ' + esc(c.label) + '</b><small>' + money(c.amount) + ' · ' + (c.status === 'onay' ? 'Onaylandı' : 'Reddedildi' + (c.reason ? ': ' + esc(c.reason) : '')) + ' · ' + esc(stampMs(c.decidedAt || c.at)) + '</small></span></div>').join('') +
+      rq.filter((q) => q.status === 'cozuldu' || q.status === 'red').slice(0, 6).map((q) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(q.user, q.fid)) + ' · ' + esc(q.title) + '</b><small>' + esc(REQ_ST[q.status]) + ' · ' + esc(stampMs(q.upd || q.at)) + '</small></span></div>').join('');
     return hd + (srv.err ? '<p class="hint warn">' + esc(srv.err) + '</p>' : '') + annCard() +
       '<section class="card"><div class="card-h"><b>Ödeme bildirimleri (' + pend.length + ')</b></div>' + (pr || '<p class="empty">Onay bekleyen ödeme bildirimi yok.</p>') + '</section>' +
       '<section class="card"><div class="card-h"><b>Talepler (' + open.length + ')</b></div>' + (rr || '<p class="empty">Açık talep yok.</p>') + '</section>' +
@@ -909,13 +917,13 @@
   function usersTab() {
     const us = S.users(), cfg = srvCfg(), L = srv.list, um = (L && L.users) || {};
     const rows = us.map((u) => {
-      const f = S.flatById(u.flatId), nm = f ? who(f) : '', m = um[unorm(u.username)];
-      const warn = f && u.resName !== (nm || '') ? '<span class="chip warn">Sakin değişmiş · şifreyi sıfırlayın</span>' : '';
+      const fl = userFlats(u), f = fl[0], nm = fl.map((x) => who(x)).filter(Boolean).join(' / '), m = um[unorm(u.username)];
+      const warn = f && u.resName !== flatsSig(u) ? '<span class="chip warn">Sakin değişmiş · şifreyi sıfırlayın</span>' : '';
       const pl = PERM_LABELS.filter((p) => (u.perms || {})[p[0]]).map((p) => p[1]).join(', ') || 'yetki yok';
       let info = '';
       if (cfg.on && L) info = !m ? '<span class="chip warn">Sunucuya henüz gönderilmedi</span>' : !m.hasPw ? '<span class="chip warn">Şifre atanmamış · şifreyi sıfırlayın</span>' : '<small>' + (m.lastLogin ? 'Son giriş: ' + esc(stampMs(m.lastLogin)) : 'Hiç girmedi') + (m.pwChanged ? ' · Şifreyi sakin değiştirdi (' + esc(stampMs(m.pwChanged)) + ')' : '') + '</small>';
       const act = isActive(u);
-      return '<div class="lrow static' + (act ? '' : ' uoff') + '"><span class="who"><b>' + esc('Daire ' + (f ? f.no : '?') + ' · ' + (nm || 'boş')) + ' ' + (act ? '<span class="chip ok" style="margin-left:6px">● Aktif</span>' : '<span class="chip" style="margin-left:6px">● Pasif</span>') + '</b><small>@' + esc(u.username) + ' · ' + esc(u.role) + ' · ' + esc(pl) + '</small>' + (act ? info : '<small class="warn">Giriş yapamaz' + (u.pasifAt ? ' · pasifleştirilme: ' + esc(fmtDate(u.pasifAt)) : '') + '</small>') + warn + '</span><span class="actions"><button type="button" class="btn ghost" data-act="user-toggle" data-id="' + u.id + '">' + (act ? 'Pasifleştir' : 'Etkinleştir') + '</button><button type="button" class="btn ghost" data-act="user-edit" data-id="' + u.id + '">Düzenle</button><button type="button" class="btn ghost" data-act="user-reset" data-id="' + u.id + '">Şifre sıfırla</button></span></div>';
+      return '<div class="lrow static' + (act ? '' : ' uoff') + '"><span class="who"><b>' + esc('Daire ' + (fl.length ? fl.map((x) => x.no).join(' + ') : '?') + ' · ' + (nm || 'boş')) + (u.ownerOnly ? ' <span class="chip" style="margin-left:6px">Ev sahibi</span>' : '') + ' ' + (act ? '<span class="chip ok" style="margin-left:6px">● Aktif</span>' : '<span class="chip" style="margin-left:6px">● Pasif</span>') + '</b><small>@' + esc(u.username) + ' · ' + esc(u.role) + ' · ' + esc(pl) + '</small>' + (act ? info : '<small class="warn">Giriş yapamaz' + (u.pasifAt ? ' · pasifleştirilme: ' + esc(fmtDate(u.pasifAt)) : '') + '</small>') + warn + '</span><span class="actions"><button type="button" class="btn ghost" data-act="user-toggle" data-id="' + u.id + '">' + (act ? 'Pasifleştir' : 'Etkinleştir') + '</button><button type="button" class="btn ghost" data-act="user-edit" data-id="' + u.id + '">Düzenle</button><button type="button" class="btn ghost" data-act="user-reset" data-id="' + u.id + '">Şifre sıfırla</button></span></div>';
     }).join('');
     const all = S.logs().map((l) => ({ t: l.t, text: l.text })).concat(((L && L.log) || []).map((l) => ({ t: l.t, text: l.text }))).sort((x, y) => (x.t < y.t ? 1 : -1)).slice(0, 40);
     const logs = all.map((l) => '<div class="lrow static"><span class="who"><b>' + esc(l.text) + '</b><small>' + esc(stampIso(l.t)) + '</small></span></div>').join('');
@@ -933,19 +941,21 @@
   }
   function userForm(u) {
     const isNew = !u, p = (u && u.perms) || ROLE_PERMS['Sakin'];
-    const taken = S.users().map((x) => x.flatId);
-    const avail = S.flats().filter((f) => isNew ? taken.indexOf(f.id) < 0 : f.id === u.flatId);
+    const takenBy = {}; S.users().forEach((x) => { if (!u || x.id !== u.id) userFlatIds(x).forEach((id) => { takenBy[id] = 1; }); });
+    const mine = u ? userFlatIds(u) : [];
+    const avail = S.flats().filter((f) => !takenBy[f.id]);
     return '<form data-form="user" data-id="' + (u ? u.id : '') + '"><h2>' + (isNew ? 'Kullanıcı ekle' : 'Kullanıcıyı düzenle') + '</h2>' +
-      '<label class="f">Daire<select name="flatId"' + (isNew ? '' : ' disabled') + '>' + avail.map((f) => '<option value="' + f.id + '"' + (u && u.flatId === f.id ? ' selected' : '') + '>Daire ' + esc(f.no) + (who(f) ? ' · ' + esc(who(f)) : '') + '</option>').join('') + '</select></label>' +
+      '<div class="f"><span>Daireler <small class="muted">(birden fazla seçilebilir)</small></span>' + (avail.length ? avail.map((f) => '<label class="chk"><input type="checkbox" name="fl" value="' + f.id + '"' + (mine.indexOf(f.id) >= 0 ? ' checked' : '') + '>Daire ' + esc(f.no) + (who(f) ? ' · ' + esc(who(f)) : '') + '</label>').join('') : '<p class="hint">Kullanıcısız daire kalmadı.</p>') + '</div>' +
       '<div class="two"><label class="f">Kullanıcı adı<input name="username" required autocapitalize="off" value="' + esc(u ? u.username : '') + '"></label><label class="f">Rol<select name="role" data-change="user-role">' + Object.keys(ROLE_PERMS).map((r) => '<option' + (u && u.role === r ? ' selected' : '') + '>' + r + '</option>').join('') + '</select></label></div>' +
       (isNew ? '<label class="f">Başlangıç şifresi<input name="password" required minlength="6" value="' + esc(APT.sakin.genPassword()) + '"></label>' : '') +
+      '<label class="chk"><input type="checkbox" name="ownerOnly"' + (u && u.ownerOnly ? ' checked' : '') + '> Ev sahibi olarak <small class="muted">(dairede oturmuyor; yalnızca “ev sahibi öder” işaretli katkı paylarını görür)</small></label>' +
       '<label class="chk"><input type="checkbox" name="active"' + (!u || isActive(u) ? ' checked' : '') + '> Hesap aktif <small class="muted">(pasifken sakin giriş yapamaz; kayıtları ve geçmişi korunur)</small></label>' +
       '<div class="f"><span>Erişebildiği bölümler</span>' + PERM_LABELS.map((x) => '<label class="chk"><input type="checkbox" name="perm_' + x[0] + '"' + (p[x[0]] ? ' checked' : '') + '>' + x[1] + '</label>').join('') + '</div>' +
       '<p class="hint">Sakin hiçbir kaydı değiştiremez. “Ödeme bildirimi ve talep gönderme” açıksa yalnızca bildirim ve talep gönderebilir; ödeme yine sizin onayınızla işlenir.</p>' +
       '<div class="actions">' + (isNew ? '' : '<button type="button" class="btn ghost danger" data-act="user-del" data-id="' + u.id + '">Sil</button>') + '<span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button><button class="btn primary">Kaydet</button></div></form>';
   }
   function credsModal(title, u, pw) {
-    const f = S.flatById(u.flatId);
+    const f = { no: userFlats(u).map((x) => x.no).join(' + ') };
     openModal('<h2>' + esc(title) + '</h2><dl class="infodl"><dt>Daire</dt><dd>' + esc(f ? f.no : '') + '</dd><dt>Kullanıcı adı</dt><dd><b>' + esc(u.username) + '</b></dd><dt>Şifre</dt><dd><b>' + esc(pw) + '</b></dd><dt>Adres</dt><dd>' + esc(residentUrl()) + '</dd></dl>' +
       '<p class="hint">Şifre bir daha gösterilmez, sakine iletin. Sunucuya birkaç saniye içinde kendiliğinden gönderilir; sakin girişten sonra şifresini kendisi değiştirebilir.</p><div class="actions"><span class="spacer"></span><button type="button" class="btn primary" data-act="modal-close">Tamam</button></div>');
   }
@@ -1052,7 +1062,7 @@
     },
     async 'claim-ok'(fd, form) {
       const c = srvClaim(form.dataset.id); if (!c) return;
-      const u = S.users().find((x) => unorm(x.username) === c.user), f = u && S.flatById(u.flatId);
+      const u = S.users().find((x) => unorm(x.username) === c.user), fl = u ? userFlats(u) : [], f = c.fid ? fl.find((x) => x.id === c.fid) : fl[0];
       if (!f) return toast('Bu kullanıcının dairesi bulunamadı.');
       const amount = S.parseAmount(fd.get('amount')), date = String(fd.get('date') || '');
       if (!(amount > 0)) return toast('Tutarı yazın.');
@@ -1078,7 +1088,7 @@
       const r = await srvCall('a_claim', { id: c.id, status: 'red', reason });
       if (!r.ok) return toast('Sunucuya ulaşılamadı.');
       c.status = 'red'; c.reason = reason; c.decidedAt = Date.now();
-      S.addLog('Ödeme bildirimi reddedildi: ' + userFlatLabel(c.user) + ' · ' + c.label);
+      S.addLog('Ödeme bildirimi reddedildi: ' + userFlatLabel(c.user, c.fid) + ' · ' + c.label);
       closeModal(); render(); toast('Bildirim reddedildi.');
     },
     async req(fd, form) {
@@ -1096,8 +1106,11 @@
       if (S.users().some((x) => x.id !== id && APT.sakin.norm(x.username) === username)) return toast('Bu kullanıcı adı kullanılıyor.');
       const perms = {}; PERM_LABELS.forEach((x) => { perms[x[0]] = fd.get('perm_' + x[0]) === 'on'; });
       const role = String(fd.get('role') || 'Sakin');
+      const flatIds = fd.getAll('fl').filter((x) => S.flatById(x));
+      if (!flatIds.length) return toast('En az bir daire seçin.');
       if (old) {
-        const wantActive = fd.get('active') === 'on', patch = { username, role, perms }; let npw = '';
+        const wantActive = fd.get('active') === 'on', patch = { username, role, perms, ownerOnly: fd.get('ownerOnly') === 'on', flatIds, flatId: flatIds[0], resName: flatIds.map((x) => who(S.flatById(x)) || '').join('|') }; let npw = '';
+        if (flatIds.join() !== userFlatIds(old).join()) S.addLog('Kullanıcının daireleri değişti: @' + username + ' (Daire ' + flatIds.map((x) => S.flatById(x).no).join(' + ') + ')');
         if (wantActive !== isActive(old)) { patch.active = wantActive; patch.pasifAt = wantActive ? '' : S.isoDate(S.clock.today()); S.addLog('Kullanıcı ' + (wantActive ? 'etkinleştirildi' : 'pasifleştirildi') + ': @' + username); }
         if (unorm(old.username) !== username) { npw = APT.sakin.genPassword(); patch.pv = await APT.sakin.verifier(username, npw); }
         const nu = S.updateUser(id, patch);
@@ -1106,12 +1119,11 @@
         if (npw) return credsModal('Kullanıcı adı değişti · yeni şifre', nu, npw);
         return toast('Kullanıcı kaydedildi.');
       }
-      const flatId = fd.get('flatId'), f = S.flatById(flatId), pw = String(fd.get('password') || '');
-      if (!f) return toast('Daire seçin.');
+      const flatId = flatIds[0], fls = flatIds.map((x) => S.flatById(x)), pw = String(fd.get('password') || '');
       if (pw.length < 6) return toast('Şifre en az 6 karakter olmalı.');
       const pv = await APT.sakin.verifier(username, pw);
-      const u = S.addUser({ flatId, username, role, perms, resName: who(f) || '', pv });
-      S.addLog('Kullanıcı eklendi: @' + username + ' (Daire ' + f.no + ')');
+      const u = S.addUser({ flatId, flatIds, ownerOnly: fd.get('ownerOnly') === 'on', username, role, perms, resName: fls.map((x) => who(x) || '').join('|'), pv });
+      S.addLog('Kullanıcı eklendi: @' + username + ' (Daire ' + fls.map((x) => x.no).join(' + ') + ')');
       closeModal(); render(); credsModal('Hesap oluşturuldu', u, pw);
     },
     setup(fd) {
@@ -1183,7 +1195,7 @@
       const data = { title, note: String(fd.get('note')).trim(), priority: fd.get('priority'), status, due: fd.get('due') || '', estimate: S.parseAmount(fd.get('estimate')) || 0, suggestExpense: fd.get('suggestExpense') === 'on' };
       const shareOn = fd.get('shareOn') === 'on', shAmount = S.parseAmount(fd.get('shareAmount')) || 0;
       if (shareOn && !(shAmount > 0)) return toast('Katkı payı tutarını yazın.');
-      data.share = shareOn ? { on: true, amount: shAmount, due: fd.get('shareDue') || '', exempt: fd.getAll('exempt') } : (old && old.share ? Object.assign({}, old.share, { on: false }) : null);
+      data.share = shareOn ? { on: true, amount: shAmount, due: fd.get('shareDue') || '', exempt: fd.getAll('exempt'), ownerPays: fd.get('ownerPays') === 'on' } : (old && old.share ? Object.assign({}, old.share, { on: false }) : null);
       const becameDone = status === 'done' && (!old || old.status !== 'done');
       if (status === 'done') data.doneAt = fd.get('doneAt') || (becameDone ? todayIso() : (old && old.doneAt) || todayIso()); else data.doneAt = '';
       let saved;
@@ -1320,8 +1332,8 @@
     async 'user-reset'(el) {
       const u = S.userById(el.dataset.id); if (!u) return;
       if (!window.confirm('@' + u.username + ' için şifre sıfırlansın mı?')) return;
-      const pw = APT.sakin.genPassword(), f = S.flatById(u.flatId), pv = await APT.sakin.verifier(u.username, pw);
-      const nu = S.updateUser(u.id, { pv, resName: f ? who(f) || '' : '' });
+      const pw = APT.sakin.genPassword(), pv = await APT.sakin.verifier(u.username, pw);
+      const nu = S.updateUser(u.id, { pv, resName: flatsSig(u) });
       S.addLog('Şifre sıfırlandı: @' + u.username);
       render(); credsModal('Şifre sıfırlandı', nu, pw);
     },
@@ -1380,18 +1392,18 @@
     'announce-del'(el) { if (!window.confirm('Duyuru silinsin mi?')) return; saveAnnounces(announceList().filter((x) => x.id !== el.dataset.id)); render(); toast('Duyuru silindi.'); },
     'claim-ok'(el) {
       const c = srvClaim(el.dataset.id); if (!c) return;
-      openModal('<form data-form="claim-ok" data-id="' + c.id + '"><h2>Ödemeyi onayla</h2><dl class="infodl"><dt>Daire</dt><dd>' + esc(userFlatLabel(c.user)) + '</dd><dt>Konu</dt><dd>' + esc(c.label) + '</dd>' + (c.note ? '<dt>Sakinin notu</dt><dd>' + esc(c.note) + '</dd>' : '') + '</dl>' +
+      openModal('<form data-form="claim-ok" data-id="' + c.id + '"><h2>Ödemeyi onayla</h2><dl class="infodl"><dt>Daire</dt><dd>' + esc(userFlatLabel(c.user, c.fid)) + '</dd><dt>Konu</dt><dd>' + esc(c.label) + '</dd>' + (c.note ? '<dt>Sakinin notu</dt><dd>' + esc(c.note) + '</dd>' : '') + '</dl>' +
         '<div class="two"><label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required value="' + esc(String(c.amount).replace('.', ',')) + '"></label><label class="f">Ödeme tarihi<input type="date" name="date" required value="' + esc(S.isoDate(S.clock.today())) + '"></label></div>' +
         '<p class="hint">Onaylayınca ödeme gelir-gider tablosuna işlenir ve borçtan düşer.</p><div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button><button class="btn primary">Onayla</button></div></form>');
     },
     'claim-red'(el) {
       const c = srvClaim(el.dataset.id); if (!c) return;
-      openModal('<form data-form="claim-red" data-id="' + c.id + '"><h2>Bildirimi reddet</h2><p class="hint">' + esc(userFlatLabel(c.user)) + ' · ' + esc(c.label) + ' · ' + money(c.amount) + '</p><label class="f">Gerekçe (sakin görür)<input name="reason" maxlength="300" required></label>' +
+      openModal('<form data-form="claim-red" data-id="' + c.id + '"><h2>Bildirimi reddet</h2><p class="hint">' + esc(userFlatLabel(c.user, c.fid)) + ' · ' + esc(c.label) + ' · ' + money(c.amount) + '</p><label class="f">Gerekçe (sakin görür)<input name="reason" maxlength="300" required></label>' +
         '<div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button><button class="btn primary">Reddet</button></div></form>');
     },
     'req-open'(el) {
       const q = srvReq(el.dataset.id); if (!q) return;
-      openModal('<form data-form="req" data-id="' + q.id + '"><h2>Talep</h2><dl class="infodl"><dt>Daire</dt><dd>' + esc(userFlatLabel(q.user)) + '</dd><dt>Konu</dt><dd>' + esc(q.topic) + '</dd><dt>Başlık</dt><dd>' + esc(q.title) + '</dd>' + (q.text ? '<dt>Açıklama</dt><dd>' + esc(q.text) + '</dd>' : '') + '<dt>Tarih</dt><dd>' + esc(stampMs(q.at)) + '</dd></dl>' +
+      openModal('<form data-form="req" data-id="' + q.id + '"><h2>Talep</h2><dl class="infodl"><dt>Daire</dt><dd>' + esc(userFlatLabel(q.user, q.fid)) + '</dd><dt>Konu</dt><dd>' + esc(q.topic) + '</dd><dt>Başlık</dt><dd>' + esc(q.title) + '</dd>' + (q.text ? '<dt>Açıklama</dt><dd>' + esc(q.text) + '</dd>' : '') + '<dt>Tarih</dt><dd>' + esc(stampMs(q.at)) + '</dd></dl>' +
         '<label class="f">Durum<select name="status">' + Object.keys(REQ_ST).map((k) => '<option value="' + k + '"' + (q.status === k ? ' selected' : '') + '>' + REQ_ST[k] + '</option>').join('') + '</select></label>' +
         '<label class="f">Sakine görünen not<input name="note" maxlength="300" value="' + esc(q.note || '') + '"></label>' +
         '<div class="actions"><button type="button" class="btn ghost" data-act="req-task" data-id="' + q.id + '">' + (q.taskId ? 'İşe git' : 'İşe dönüştür') + '</button><span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button><button class="btn primary">Kaydet</button></div></form>');
@@ -1399,7 +1411,7 @@
     async 'req-task'(el) {
       const q = srvReq(el.dataset.id); if (!q) return;
       if (q.taskId && S.taskById(q.taskId)) { closeModal(); location.hash = '#/isler'; return; }
-      const t = S.addTask({ title: q.title, note: 'Talep · ' + userFlatLabel(q.user) + (q.text ? ' · ' + q.text : ''), priority: 'normal', status: 'open' });
+      const t = S.addTask({ title: q.title, note: 'Talep · ' + userFlatLabel(q.user, q.fid) + (q.text ? ' · ' + q.text : ''), priority: 'normal', status: 'open' });
       const r = await srvCall('a_req', { id: q.id, status: 'islemde', taskId: t.id });
       if (!r.ok) { S.removeTask(t.id); return toast('Sunucuya ulaşılamadı, iş eklenmedi.'); }
       q.taskId = t.id; q.status = 'islemde';

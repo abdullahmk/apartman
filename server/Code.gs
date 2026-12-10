@@ -4,7 +4,7 @@
    Uygulama, aşağıdaki ADMIN_KEY değerini otomatik doldurur; elle değiştirmeyin. */
 
 var ADMIN_KEY = '__ADMIN_KEY__';
-var SERVER_VERSION = 4;
+var SERVER_VERSION = 6;
 var FILE_NAME = 'apartman-sunucu.json';
 var MAX_FAIL = 5;          // art arda yanlış şifre sayısı
 var LOCK_MIN = 15;         // kilit süresi (dakika)
@@ -98,8 +98,10 @@ function notify(st, subject, body) {
     if (to) MailApp.sendEmail(to, subject, body + (st.appUrl ? '\n\nUygulamayı aç: ' + st.appUrl + '#/bekleyenler' : ''));
   } catch (e) { /* e-posta gönderilemese de işlem sürer */ }
 }
-function flatLabel(st, name) {
-  var u = st.users[name] || {}, f = u.flat || {};
+function flatLabel(st, name, fid) {
+  var u = st.users[name] || {}, f = u.flat || {}, fl = u.flats || [], i, nos = [];
+  if (fid) for (i = 0; i < fl.length; i++) if (fl[i].id === fid) return 'Daire ' + fl[i].no + (fl[i].name ? ' · ' + fl[i].name : '');
+  if (fl.length > 1) { for (i = 0; i < fl.length; i++) nos.push(fl[i].no); return 'Daire ' + nos.join(' + '); }
   return 'Daire ' + (f.no || '?') + (f.name ? ' · ' + f.name : '');
 }
 
@@ -126,6 +128,9 @@ function admin(a, b, st) {
       if (!r) r = st.users[n] = { created: Date.now(), fail: 0, lock: 0, lastLogin: 0, pwChanged: 0 };
       r.flat = { no: clip(us[i].flat && us[i].flat.no, 20), name: clip(us[i].flat && us[i].flat.name, 80) };
       r.off = !!us[i].off;
+      var fls = us[i].flats instanceof Array ? us[i].flats : [];
+      r.flats = [];
+      for (var fi = 0; fi < fls.length && fi < 12; fi++) if (fls[fi] && fls[fi].id) r.flats.push({ id: clip(fls[fi].id, 40), no: clip(fls[fi].no, 20), name: clip(fls[fi].name, 80) });
       if (r.off) delete st.blocks[n];
       if (us[i].pv) {
         r.salt = newId() + newId();
@@ -237,22 +242,29 @@ function resident(a, b, st) {
   }
   if (a === 'claim') {
     if (!canSend(st, n)) return { ok: false, error: 'perm' };
-    var blk = st.blocks[n], kind = b.kind === 'katki' ? 'katki' : 'aidat', ref = String(b.ref || ''), label = '', max = 0;
-    if (kind === 'aidat' && blk.aidat && blk.aidat.rows) {
-      for (i = 0; i < blk.aidat.rows.length; i++) if (blk.aidat.rows[i].p === ref && blk.aidat.rows[i].state === 'due') { label = 'Aidat · ' + blk.aidat.rows[i].label; max = Number(blk.aidat.rows[i].amount); }
-    } else if (kind === 'katki' && blk.katki) {
-      for (i = 0; i < blk.katki.length; i++) if (blk.katki[i].id === ref && blk.katki[i].rest > 0) { label = 'Katkı payı · ' + blk.katki[i].title; max = Number(blk.katki[i].rest); }
+    var blk = st.blocks[n], kind = b.kind === 'katki' ? 'katki' : 'aidat', ref = String(b.ref || ''), label = '', max = 0, fid = '', fno = '', unit = blk;
+    if (blk.units && blk.units.length) {
+      var want = String(b.fid || blk.units[0].fid);
+      unit = null;
+      for (i = 0; i < blk.units.length; i++) if (blk.units[i].fid === want) unit = blk.units[i];
+      if (!unit) return { ok: false, error: 'nodebt' };
+      fid = unit.fid; fno = unit.flat ? String(unit.flat.no) : '';
+    }
+    if (kind === 'aidat' && unit.aidat && unit.aidat.rows) {
+      for (i = 0; i < unit.aidat.rows.length; i++) if (unit.aidat.rows[i].p === ref && unit.aidat.rows[i].state === 'due') { label = 'Aidat · ' + unit.aidat.rows[i].label; max = Number(unit.aidat.rows[i].amount); }
+    } else if (kind === 'katki' && unit.katki) {
+      for (i = 0; i < unit.katki.length; i++) if (unit.katki[i].id === ref && unit.katki[i].rest > 0 && !unit.katki[i].o) { label = 'Katkı payı · ' + unit.katki[i].title; max = Number(unit.katki[i].rest); }
     }
     if (!label) return { ok: false, error: 'nodebt' };
     var amount = Math.round(Number(b.amount) * 100) / 100;
     if (!(amount > 0) || amount > max + 0.001) return { ok: false, error: 'amount', max: max };
-    for (i = 0; i < st.claims.length; i++) if (st.claims[i].user === n && st.claims[i].kind === kind && st.claims[i].ref === ref && st.claims[i].status === 'bekliyor') return { ok: false, error: 'dup' };
-    var c = { id: newId(), user: n, kind: kind, ref: ref, label: label, amount: amount, note: clip(b.note, 300), at: Date.now(), status: 'bekliyor', reason: '' };
+    for (i = 0; i < st.claims.length; i++) if (st.claims[i].user === n && st.claims[i].kind === kind && st.claims[i].ref === ref && (st.claims[i].fid || '') === fid && st.claims[i].status === 'bekliyor') return { ok: false, error: 'dup' };
+    var c = { id: newId(), user: n, fid: fid, fno: fno, kind: kind, ref: ref, label: label, amount: amount, note: clip(b.note, 300), at: Date.now(), status: 'bekliyor', reason: '' };
     st.claims.push(c);
     if (st.claims.length > 600) st.claims = st.claims.slice(-600);
-    logAdd(st, 'Ödeme bildirimi: ' + flatLabel(st, n) + ' · ' + label + ' · ' + amount);
-    notify(st, flatLabel(st, n) + ' · ' + label + ' · ödeme bildirimi',
-      flatLabel(st, n) + ' ödeme bildirdi.\n\nKonu: ' + label + '\nTutar: ' + amount + ' TL' + (c.note ? '\nNot: ' + c.note : ''));
+    logAdd(st, 'Ödeme bildirimi: ' + flatLabel(st, n, fid) + ' · ' + label + ' · ' + amount);
+    notify(st, flatLabel(st, n, fid) + ' · ' + label + ' · ödeme bildirimi',
+      flatLabel(st, n, fid) + ' ödeme bildirdi.\n\nKonu: ' + label + '\nTutar: ' + amount + ' TL' + (c.note ? '\nNot: ' + c.note : ''));
     return payload(st, n);
   }
   if (a === 'req') {
@@ -262,11 +274,13 @@ function resident(a, b, st) {
     var open = 0;
     for (i = 0; i < st.reqs.length; i++) if (st.reqs[i].user === n && (st.reqs[i].status === 'alindi' || st.reqs[i].status === 'islemde')) open++;
     if (open >= 3) return { ok: false, error: 'limit' };
-    var q = { id: newId(), user: n, topic: topic, title: title, text: text, at: Date.now(), status: 'alindi', note: '', taskId: '' };
+    var rfid = '', rfno = '', ru = st.users[n] || {}, rl = ru.flats || [];
+    for (i = 0; i < rl.length; i++) if (rl[i].id === String(b.fid || '')) { rfid = rl[i].id; rfno = String(rl[i].no); }
+    var q = { id: newId(), user: n, fid: rfid, fno: rfno, topic: topic, title: title, text: text, at: Date.now(), status: 'alindi', note: '', taskId: '' };
     st.reqs.push(q);
     if (st.reqs.length > 600) st.reqs = st.reqs.slice(-600);
-    logAdd(st, 'Talep: ' + flatLabel(st, n) + ' · ' + topic + ' · ' + title);
-    notify(st, flatLabel(st, n) + ' · ' + topic + ': ' + title, flatLabel(st, n) + ' yeni talep gönderdi.\n\nKonu: ' + topic + '\nBaşlık: ' + title + (text ? '\n\n' + text : ''));
+    logAdd(st, 'Talep: ' + flatLabel(st, n, rfid) + ' · ' + topic + ' · ' + title);
+    notify(st, flatLabel(st, n, rfid) + ' · ' + topic + ': ' + title, flatLabel(st, n, rfid) + ' yeni talep gönderdi.\n\nKonu: ' + topic + '\nBaşlık: ' + title + (text ? '\n\n' + text : ''));
     return payload(st, n);
   }
   return { ok: false, error: 'unknown' };
