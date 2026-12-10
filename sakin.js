@@ -133,9 +133,25 @@
   const prevNote = (h) => (h ? '<small class="rs-prev">Önceki ' + kind(h) + ': ' + esc(h.name || 'isimsiz') + '</small>' : '');
   function table(head, rows) { return '<div class="rs-scroll"><table class="rs-t"><thead><tr>' + head.map((h) => '<th' + (h[1] ? ' class="r"' : '') + '>' + esc(h[0]) + '</th>').join('') + '</tr></thead><tbody>' + rows.map((r) => '<tr>' + r.map((c, i) => '<td' + (head[i] && head[i][1] ? ' class="r"' : '') + '>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'; }
 
+  /* ana ekrana eklenince sakin giriş sayfası açılsın ve ad apartman adı olsun */
+  function installMeta() {
+    try {
+      let cached = ''; try { cached = g.localStorage.getItem('apt.name') || ''; } catch (e) { /* yok */ }
+      const name = cached || (g.APP_CONFIG || {}).APT_NAME || 'Apartman';
+      const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+      const m = { name, short_name: name.length > 14 ? name.slice(0, 14) : name, lang: 'tr', start_url: location.href, scope: base, display: 'standalone', background_color: '#13203A', theme_color: '#13203A', icons: [
+        { src: base + 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: base + 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: base + 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] };
+      const link = document.querySelector('link[rel=manifest]');
+      if (link) { if (installMeta.url) URL.revokeObjectURL(installMeta.url); installMeta.url = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' })); link.setAttribute('href', installMeta.url); }
+      const t = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (t) t.setAttribute('content', name);
+    } catch (e) { /* sessiz */ }
+  }
   function mount() {
     const root = document.getElementById('app');
     document.body.classList.add('rs-mode');
+    installMeta();
     let sess = null, tab = '', panel = null, flash = '', url = '', busy = false, lastBtn = null, selFid = '';
     const BUSYTXT = { 'rs-ref': 'Yenileniyor…', data: 'Yenileniyor…', claim: 'Gönderiliyor…', req: 'Gönderiliyor…', chpw: 'Kaydediliyor…' };
     root.addEventListener('click', (e) => { lastBtn = e.target.closest && e.target.closest('button'); }, true);
@@ -242,17 +258,22 @@
 
     const lsGet = (key) => { try { return g.localStorage.getItem(key) || ''; } catch (e) { return ''; } };
     const lsSet = (key, v) => { try { g.localStorage.setItem(key, v); } catch (e) { /* yoksay */ } };
+    /* "Beni hatırla": oturum anahtarı bu cihazda saklanır, şifre saklanmaz */
+    const remGet = () => { try { const o = JSON.parse(lsGet('apt.sess') || 'null'); return o && o.t && o.u ? o : null; } catch (e) { return null; } };
+    const remSave = () => { if (sess && sess.remember) lsSet('apt.sess', JSON.stringify({ t: sess.token, u: sess.user })); };
+    const remClear = () => { try { g.localStorage.removeItem('apt.sess'); } catch (e) { /* yoksay */ } };
     const aptName = () => (sess && sess.block && sess.block.apt) || lsGet('apt.name') || (g.APP_CONFIG || {}).APT_NAME || 'Apartman';
     const shell = (inner) => { document.title = aptName() + (sess ? '' : ' · Kullanıcı girişi'); root.innerHTML = '<div class="rs"><div class="rs-top"><b>' + esc(aptName()) + '</b>' + (sess ? '<span><button type="button" class="btn ghost sm" id="rs-ref">Yenile</button> <button type="button" class="btn ghost sm" id="rs-out">Çıkış</button></span>' : '') + '</div>' + inner + '</div>'; };
     function drawLogin(err) {
       url = resolveUrl();
       shell('<p class="rs-sub">' + esc(INTRO) + '</p><form id="rs-login" class="rs-form rs-card"><h2>Kullanıcı girişi</h2>' +
         '<label class="f">Kullanıcı adı<input name="u" autocomplete="username" autocapitalize="off" required></label><label class="f">Şifre<input type="password" name="p" autocomplete="current-password" required></label>' +
+        '<label class="rs-rem"><input type="checkbox" name="rem" checked> Beni hatırla <small>(bir sonraki açışta kullanıcı adı ve şifre sormaz)</small></label>' +
         (err || !url ? '<p class="rs-err" role="alert">' + esc(err || ERR.nourl) + '</p>' : '') + '<div class="actions"><button class="btn primary">Giriş yap</button></div></form>');
       const f = document.getElementById('rs-login');
       if (url) call(url, { action: 'info' }).then((r) => {
         if (!r || !r.ok || !r.apt) return;
-        lsSet('apt.name', r.apt);
+        lsSet('apt.name', r.apt); installMeta();
         const bEl = document.querySelector('.rs-top b'); if (bEl && !sess) { bEl.textContent = r.apt; document.title = r.apt + ' · Kullanıcı girişi'; }
       });
       f.addEventListener('submit', async (e) => {
@@ -262,8 +283,9 @@
         const u = norm(f.u.value), v = await verifier(u, f.p.value);
         const r = await call(url, { action: 'login', u, v });
         if (!r.ok || !r.block) return drawLogin(r.ok ? ERR.server : errText(r));
-        sess = { token: r.token, user: r.user, block: r.block, announces: r.announces || (r.announce ? [r.announce] : []), claims: r.claims || [], reqs: r.reqs || [], now: r.now };
-        if (r.block.apt) lsSet('apt.name', r.block.apt);
+        sess = { token: r.token, user: r.user, block: r.block, announces: r.announces || (r.announce ? [r.announce] : []), claims: r.claims || [], reqs: r.reqs || [], now: r.now, remember: !!f.rem.checked };
+        if (sess.remember) remSave(); else remClear();
+        if (r.block.apt) { lsSet('apt.name', r.block.apt); installMeta(); }
         tab = tabsOf(r.block)[0][0]; selFid = ''; panel = null; flash = ''; draw();
       });
     }
@@ -271,6 +293,7 @@
       if (r.block) sess.block = r.block;
       sess.announces = r.announces || (r.announce ? [r.announce] : []); sess.claims = r.claims || sess.claims; sess.reqs = r.reqs || sess.reqs; sess.now = r.now || sess.now;
       if (r.token) sess.token = r.token;
+      remSave();
     }
     async function act(body, okMsg) {
       if (busy) return null; busy = true;
@@ -279,7 +302,7 @@
       const r = await call(url, Object.assign({ token: sess.token }, body));
       busy = false;
       if (sb && sb.isConnected) { sb.classList.remove('busy'); sb.disabled = false; sb.textContent = old; }
-      if (!r.ok && (r.error === 'session' || r.error === 'off')) { sess = null; drawLogin(ERR[r.error]); return null; }
+      if (!r.ok && (r.error === 'session' || r.error === 'off')) { sess = null; remClear(); drawLogin(ERR[r.error]); return null; }
       if (r.ok) { apply(r); flash = okMsg || ''; } else flash = '!' + errText(r);
       return r;
     }
@@ -299,7 +322,7 @@
         '<div class="dsec" role="tablist">' + us.map((x) => '<button type="button" role="tab" data-unit="' + esc(x.fid) + '" class="' + (x.fid === selFid ? 'on' : '') + '">Daire ' + esc(x.flat.no) + (hasDebt ? '<small>' + (x.ow ? 'Ev sahibi · ' : '') + (unitDebt(x) ? 'Borç ' + money(unitDebt(x)) : 'Borç yok') + '</small>' : '') + '</button>').join('') + '</div>' : '';
       shell('<div class="rs-who"><b>' + esc(us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no + (b.flat.name ? ' · ' + b.flat.name : '') : 'Kullanıcı') + '</b><small>' + (us ? us.length + ' daire · ' : '') + 'Veriler ' + esc(fmtD((b.at || '').slice(0, 10))) + ' tarihli</small></div>' + an +
         '<div class="tabsw" role="tablist">' + tabs.map((t) => '<button type="button" role="tab" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>' + (sel ? '<div class="rs-selw">' + sel + '</div>' : '') + fl + '<div class="rs-body">' + body + '</div>');
-      document.getElementById('rs-out').onclick = () => { sess = null; panel = null; flash = ''; drawLogin(); };
+      document.getElementById('rs-out').onclick = () => { remClear(); sess = null; panel = null; flash = ''; drawLogin(); };
       document.getElementById('rs-ref').onclick = async () => { const r = await act({ action: 'data' }, 'Güncellendi.'); if (r) draw(); };
       root.querySelectorAll('[data-unit]').forEach((el) => { el.onclick = () => { selFid = el.dataset.unit; panel = null; flash = ''; draw(); }; });
       root.querySelectorAll('[data-tab]').forEach((el) => { el.onclick = () => { tab = el.dataset.tab; panel = null; flash = ''; draw(); }; });
@@ -329,7 +352,20 @@
         if (r) draw();
       });
     }
-    drawLogin();
+    async function restore() {
+      const o = remGet(); if (!o) return drawLogin();
+      url = resolveUrl(); if (!url) return drawLogin();
+      shell('<p class="rs-sub">Giriş yapılıyor…</p>');
+      const r = await call(url, { action: 'data', token: o.t });
+      if (r && r.ok && r.block) {
+        sess = { token: r.token || o.t, user: r.user || o.u, block: r.block, announces: r.announces || [], claims: r.claims || [], reqs: r.reqs || [], now: r.now, remember: true };
+        remSave(); if (r.block.apt) { lsSet('apt.name', r.block.apt); installMeta(); }
+        tab = tabsOf(r.block)[0][0]; selFid = ''; panel = null; flash = ''; return draw();
+      }
+      if (r && (r.error === 'session' || r.error === 'off')) remClear();
+      drawLogin(r && r.error === 'net' ? ERR.net : '');
+    }
+    restore();
   }
 
   const isResidentRoute = () => /^#\/sakin/.test(g.location.hash) || /[?&]sakin(=|&|$)/.test(g.location.search);

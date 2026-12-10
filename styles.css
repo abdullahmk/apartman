@@ -427,3 +427,5 @@ button.busy::before { content: ''; display: inline-block; flex: none; width: 13p
 .umenu { position: absolute; right: 0; top: 46px; z-index: 20; min-width: 180px; background: var(--surface); border: 1px solid var(--border2); border-radius: 12px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
 .umenu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: 10px 12px; border-radius: 8px; font-size: 14px; cursor: pointer; }
 .umenu button:hover { background: var(--surface2); }
+
+.rs-rem{display:flex;align-items:center;gap:8px;font-size:15px;margin:10px 0 2px;flex-wrap:wrap}.rs-rem input{width:22px;height:22px}.rs-rem small{color:#667;font-size:12px;flex-basis:100%;padding-left:30px}
