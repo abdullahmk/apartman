@@ -401,3 +401,9 @@ body.rs-mode #app { display: block; }
 .addrbar input { font-size: 13px; }
 .addrbar .actions { margin: 0; }
 .rs-sub { color: var(--muted); margin: -6px 0 12px; line-height: 1.45; }
+
+/* bekleme göstergesi */
+@keyframes spn { to { transform: rotate(360deg); } }
+button.busy { pointer-events: none; opacity: .9; }
+button.busy::before { content: ''; display: inline-block; flex: none; width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spn .7s linear infinite; margin-right: 8px; vertical-align: -2px; }
+@media (prefers-reduced-motion: reduce) { button.busy::before { animation-duration: 1.6s; } }

@@ -126,7 +126,9 @@
   function mount() {
     const root = document.getElementById('app');
     document.body.classList.add('rs-mode');
-    let sess = null, tab = '', panel = null, flash = '', url = '', busy = false;
+    let sess = null, tab = '', panel = null, flash = '', url = '', busy = false, lastBtn = null;
+    const BUSYTXT = { 'rs-ref': 'Yenileniyor…', data: 'Yenileniyor…', claim: 'Gönderiliyor…', req: 'Gönderiliyor…', chpw: 'Kaydediliyor…' };
+    root.addEventListener('click', (e) => { lastBtn = e.target.closest && e.target.closest('button'); }, true);
     const resolveUrl = () => {
       const m = /^#\/sakin\/([A-Za-z0-9_-]+)/.exec(g.location.hash);
       try {
@@ -240,24 +242,27 @@
       f.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!url) return drawLogin(ERR.nourl);
-        const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Kontrol ediliyor…';
+        const btn = f.querySelector('button'); btn.disabled = true; btn.classList.add('busy'); btn.textContent = 'Kontrol ediliyor…';
         const u = norm(f.u.value), v = await verifier(u, f.p.value);
         const r = await call(url, { action: 'login', u, v });
         if (!r.ok || !r.block) return drawLogin(r.ok ? ERR.server : errText(r));
-        sess = { token: r.token, user: r.user, block: r.block, announce: r.announce, claims: r.claims || [], reqs: r.reqs || [], now: r.now };
+        sess = { token: r.token, user: r.user, block: r.block, announces: r.announces || (r.announce ? [r.announce] : []), claims: r.claims || [], reqs: r.reqs || [], now: r.now };
         if (r.block.apt) lsSet('apt.name', r.block.apt);
         tab = tabsOf(r.block)[0][0]; panel = null; flash = ''; draw();
       });
     }
     function apply(r) {
       if (r.block) sess.block = r.block;
-      sess.announce = r.announce || null; sess.claims = r.claims || sess.claims; sess.reqs = r.reqs || sess.reqs; sess.now = r.now || sess.now;
+      sess.announces = r.announces || (r.announce ? [r.announce] : []); sess.claims = r.claims || sess.claims; sess.reqs = r.reqs || sess.reqs; sess.now = r.now || sess.now;
       if (r.token) sess.token = r.token;
     }
     async function act(body, okMsg) {
       if (busy) return null; busy = true;
+      const sb = lastBtn && lastBtn.isConnected ? lastBtn : null, old = sb && sb.textContent;
+      if (sb) { sb.classList.add('busy'); sb.disabled = true; if (sb.children.length === 0 && BUSYTXT[sb.id || body.action]) sb.textContent = BUSYTXT[sb.id || body.action]; }
       const r = await call(url, Object.assign({ token: sess.token }, body));
       busy = false;
+      if (sb && sb.isConnected) { sb.classList.remove('busy'); sb.disabled = false; sb.textContent = old; }
       if (!r.ok && (r.error === 'session' || r.error === 'off')) { sess = null; drawLogin(ERR[r.error]); return null; }
       if (r.ok) { apply(r); flash = okMsg || ''; } else flash = '!' + errText(r);
       return r;
@@ -269,7 +274,7 @@
       if (panel && panel.type === 'claim') body = panelClaim();
       else if (panel && panel.type === 'req') body = panelReq();
       else body = tab === 'aidat' ? viewAidat(b) : tab === 'katki' ? viewKatki(b) : tab === 'isler' ? viewIsler(b) : tab === 'rehber' ? viewRehber(b) : tab === 'ozet' ? viewOzet(b) : tab === 'talep' ? viewTalep() : viewHesap(sess);
-      const an = sess.announce && sess.announce.text ? '<div class="rs-ann" role="note"><b>Duyuru</b> ' + esc(sess.announce.text) + (sess.announce.at ? ' <small>(' + esc(fmtD(String(sess.announce.at).slice(0, 10))) + ')</small>' : '') + '</div>' : '';
+      const an = (sess.announces || []).filter((a) => a && a.text).map((a) => '<div class="rs-ann" role="note"><b>Duyuru</b> ' + esc(a.text) + (a.at ? ' <small>(' + esc(fmtD(String(a.at).slice(0, 10))) + ')</small>' : '') + '</div>').join('');
       const fl = flash ? '<p class="' + (flash[0] === '!' ? 'rs-err' : 'rs-ok') + '" role="status">' + esc(flash[0] === '!' ? flash.slice(1) : flash) + '</p>' : '';
       shell('<div class="rs-who"><b>' + esc(b.flat ? 'Daire ' + b.flat.no + (b.flat.name ? ' · ' + b.flat.name : '') : 'Kullanıcı') + '</b><small>Veriler ' + esc(fmtD((b.at || '').slice(0, 10))) + ' tarihli</small></div>' + an +
         '<div class="tabsw" role="tablist">' + tabs.map((t) => '<button type="button" role="tab" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>' + fl + '<div class="rs-body">' + body + '</div>');

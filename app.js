@@ -809,7 +809,7 @@
   const cfgSrvId = () => (window.APP_CONFIG || {}).SRV_ID || '';
   const residentUrl = () => { const id = APT.sakin.idFromUrl(srvCfg().url); return location.origin + location.pathname.replace(/[^/]*$/, '') + '#/sakin' + (id && id !== cfgSrvId() ? '/' + id : ''); };
   /* ---------- sunucu (sakin girişi, bildirimler, talepler) ---------- */
-  const SRV_VER = 3;
+  const SRV_VER = 4;
   const srv = { list: null, err: '', sig: '', timer: null, at: 0 };
   const srvCfg = () => { const s = S.get().settings; return { url: s.srvUrl || '', key: s.srvKey || '', on: !!(s.srvUrl && s.srvKey) }; };
   const srvCall = (action, extra) => { const c = srvCfg(); return APT.sakin.call(c.url, Object.assign({ action, key: c.key }, extra || {})); };
@@ -826,12 +826,15 @@
     const u = S.users().find((x) => unorm(x.username) === name), f = u && S.flatById(u.flatId);
     return f ? 'Daire ' + f.no + (who(f) ? ' · ' + who(f) : '') : '@' + name;
   }
+  const announceList = () => { const st = S.get().settings; return Array.isArray(st.announces) ? st.announces : (st.announce && st.announce.text ? [{ id: 'a0', text: st.announce.text, at: st.announce.at || '', until: '' }] : []); };
+  const saveAnnounces = (l) => S.updateSettings({ announces: l, announce: null });
+  const annExpired = (a) => !!a.until && a.until < S.isoDate(S.clock.today());
   async function srvPush(force) {
     const c = srvCfg(); if (!c.on || !S.users().length) return false;
     const st = S.get().settings, sent = [];
     const users = S.users().map((u) => { const f = S.flatById(u.flatId); if (u.pv) sent.push([u.id, u.pv]); return { username: unorm(u.username), pv: u.pv || undefined, off: !isActive(u), flat: { no: f ? f.no : '', name: f ? who(f) || '' : '' } }; });
     const blocks = {}; S.users().forEach((u) => { if (isActive(u)) blocks[unorm(u.username)] = APT.sakin.blockFor(u); });
-    const body = { users, blocks, announce: st.announce || null, appUrl: location.origin + location.pathname, apt: st.apartmentName || '' };
+    const body = { users, blocks, announces: announceList().filter((a) => !annExpired(a)), appUrl: location.origin + location.pathname, apt: st.apartmentName || '' };
     const sig = JSON.stringify(body);
     if (!force && sig === srv.sig) return true;
     const r = await srvCall('a_push', body);
@@ -875,18 +878,29 @@
   const srvReq = (id) => ((srv.list && srv.list.reqs) || []).find((q) => q.id === id);
   const REQ_ST = { alindi: 'Alındı', islemde: 'İşlemde', cozuldu: 'Çözüldü', red: 'Reddedildi' };
 
-  function viewBekleyenler() {
+  function annCard() {
+    const l = announceList();
+    const rows = l.map((a) => '<div class="lrow static"><span class="who"><b>' + esc(a.text) + (annExpired(a) ? ' <span class="chip warn" style="margin-left:6px">Süresi doldu</span>' : '') + '</b><small>' + (a.at ? esc(fmtDate(a.at)) + ' · ' : '') + (a.until ? 'Bitiş: ' + esc(fmtDate(a.until)) : 'Kaldırılana kadar') + '</small></span><span class="actions"><button type="button" class="btn ghost" data-act="announce-edit" data-id="' + esc(a.id) + '">Düzenle</button><button type="button" class="btn ghost danger" data-act="announce-del" data-id="' + esc(a.id) + '">Sil</button></span></div>').join('');
+    return '<section class="card"><div class="card-h"><b>Duyurular (' + l.filter((a) => !annExpired(a)).length + ')</b><button type="button" class="btn primary" data-act="announce-new">+ Duyuru ekle</button></div>' + (rows || '<p class="empty">Yayında duyuru yok. Sakinlerin ekranında görünmesini istediğiniz bir not ekleyin.</p>') + '</section>';
+  }
+  function annForm(a) {
+    return '<form data-form="announce" data-id="' + (a ? esc(a.id) : '') + '"><h2>' + (a ? 'Duyuruyu düzenle' : 'Duyuru ekle') + '</h2>' +
+      '<label class="f">Sakinlere görünen duyuru<textarea name="text" rows="4" maxlength="600" required>' + esc(a ? a.text : '') + '</textarea></label>' +
+      '<label class="f">Bitiş tarihi (isteğe bağlı)<input type="date" name="until" value="' + esc(a ? a.until || '' : '') + '"></label>' +
+      '<p class="hint">Tarih boş bırakılırsa duyuru siz kaldırana kadar görünür. Tarih verirseniz o günün sonunda kendiliğinden kalkar.</p>' +
+      '<div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button><button class="btn primary">Yayınla</button></div></form>';
+  }  function viewBekleyenler() {
     const cfg = srvCfg(), L = srv.list;
     const hd = head('Bekleyenler', 'Sakinlerin ödeme bildirimleri ve talepleri', '<button class="btn ghost" data-act="srv-refresh">Yenile</button>');
     if (!cfg.on) return hd + '<section class="card"><p class="empty">Sunucu bağlı değil. Ayarlar → Kullanıcılar bölümünden sunucuyu kurun.</p></section>';
-    if (!L) return hd + '<section class="card"><p class="empty">' + esc(srv.err || 'Yükleniyor…') + '</p></section>';
+    if (!L) return hd + annCard() + '<section class="card"><p class="empty">' + esc(srv.err || 'Yükleniyor…') + '</p></section>';
     const cl = L.claims.slice().reverse(), rq = L.reqs.slice().reverse();
     const pend = cl.filter((c) => c.status === 'bekliyor'), open = rq.filter((q) => q.status === 'alindi' || q.status === 'islemde');
     const pr = pend.map((c) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(c.user)) + ' · ' + esc(c.label) + '</b><small>' + money(c.amount) + ' · ' + esc(stampMs(c.at)) + (c.note ? ' · Not: ' + esc(c.note) : '') + '</small></span><span class="actions"><button type="button" class="btn primary" data-act="claim-ok" data-id="' + c.id + '">Onayla</button><button type="button" class="btn ghost danger" data-act="claim-red" data-id="' + c.id + '">Reddet</button></span></div>').join('');
     const rr = open.map((q) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(q.user)) + ' · <span class="tag">' + esc(q.topic) + '</span> ' + esc(q.title) + '</b><small>' + esc(stampMs(q.at)) + ' · ' + esc(REQ_ST[q.status] || q.status) + (q.text ? ' · ' + esc(q.text) : '') + (q.note ? ' · Not: ' + esc(q.note) : '') + '</small></span><span class="actions"><button type="button" class="btn ghost" data-act="req-open" data-id="' + q.id + '">Yönet</button></span></div>').join('');
     const hist = cl.filter((c) => c.status !== 'bekliyor').slice(0, 6).map((c) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(c.user)) + ' · ' + esc(c.label) + '</b><small>' + money(c.amount) + ' · ' + (c.status === 'onay' ? 'Onaylandı' : 'Reddedildi' + (c.reason ? ': ' + esc(c.reason) : '')) + ' · ' + esc(stampMs(c.decidedAt || c.at)) + '</small></span></div>').join('') +
       rq.filter((q) => q.status === 'cozuldu' || q.status === 'red').slice(0, 6).map((q) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(q.user)) + ' · ' + esc(q.title) + '</b><small>' + esc(REQ_ST[q.status]) + ' · ' + esc(stampMs(q.upd || q.at)) + '</small></span></div>').join('');
-    return hd + (srv.err ? '<p class="hint warn">' + esc(srv.err) + '</p>' : '') +
+    return hd + (srv.err ? '<p class="hint warn">' + esc(srv.err) + '</p>' : '') + annCard() +
       '<section class="card"><div class="card-h"><b>Ödeme bildirimleri (' + pend.length + ')</b></div>' + (pr || '<p class="empty">Onay bekleyen ödeme bildirimi yok.</p>') + '</section>' +
       '<section class="card"><div class="card-h"><b>Talepler (' + open.length + ')</b></div>' + (rr || '<p class="empty">Açık talep yok.</p>') + '</section>' +
       (hist ? '<section class="card"><div class="card-h"><b>Son işlemler</b></div>' + hist + '</section>' : '');
@@ -910,13 +924,11 @@
       (cfg.on ? '<p class="hint">Veriler değiştikçe sunucuya kendiliğinden gönderilir.' + (srv.at ? ' Son kontrol: ' + esc(stampMs(srv.at)) + '.' : '') + '</p>' + (L && L.ver < SRV_VER ? '<p class="hint warn">Sunucu betiğinin yeni sürümü var: “Sunucu ayarları”ndan kodu yeniden kopyalayıp betiğe yapıştırın ve yeni sürüm olarak dağıtın.</p>' : '')
         : '<p class="hint">Sakin girişi, şifre değiştirme, ödeme bildirimi ve talepler için ücretsiz bir Google Apps Script sunucusu gerekir. Kurulum yaklaşık 5 dakika sürer ve yalnızca bir kez yapılır.</p>') +
       '<div class="actions"><button type="button" class="btn primary" data-act="srv-setup">' + (cfg.on ? 'Sunucu ayarları' : 'Sunucuyu kur') + '</button>' + (cfg.on ? '<button type="button" class="btn ghost" data-act="srv-sync">Şimdi eşitle</button>' : '') + '</div></section>';
-    const an = cfg.on ? '<section class="card grow1"><div class="card-h"><b>Duyuru</b></div><form data-form="announce"><label class="f">Sakinlere görünen duyuru<textarea name="text" rows="3" maxlength="600">' + esc((S.get().settings.announce || {}).text || '') + '</textarea></label>' +
-      '<div class="actions"><button type="button" class="btn ghost" data-act="announce-clear">Kaldır</button><span class="spacer"></span><button class="btn primary">Yayınla</button></div></form></section>' : '';
     return '<section class="card"><div class="card-h"><b>Kullanıcılar</b><button type="button" class="btn primary" data-act="user-new">+ Kullanıcı ekle</button></div>' +
       '<p class="hint">Her kullanıcı bir daireye bağlıdır. Sakin yalnızca izin verdiğiniz bölümleri görür; ödeme bildirimi ve talep göndermek dışında hiçbir kaydı değiştiremez.</p>' + (cfg.on ? '<div class="addrbar"><label class="f">Sakin giriş adresi<input id="res-url" readonly value="' + esc(residentUrl()) + '" data-act="res-sel"></label><span class="actions"><button type="button" class="btn ghost" data-act="res-copy">Kopyala</button><button type="button" class="btn ghost" data-act="res-share">Paylaş</button></span></div>' : '') +
       (cfg.on && APT.sakin.idFromUrl(cfg.url) !== cfgSrvId() ? '<p class="hint warn">Adresin kısa olması için sunucu kodunu ayar dosyasına (<b>config.js</b> → <b>SRV_ID</b>) yazın ve uygulamayı yeniden yükleyin. Kod:<br><b class="wrapurl">' + esc(APT.sakin.idFromUrl(cfg.url)) + '</b></p>' : '') +
       (rows || '<p class="empty">Henüz kullanıcı yok.</p>') + '</section>' +
-      '<div class="cols top">' + sv + an + '</div>' +
+      '<div class="cols top">' + sv + '</div>' +
       '<section class="card"><div class="card-h"><b>İşlem günlüğü</b></div>' + (logs || '<p class="hint">Kayıt yok.</p>') + '</section>';
   }
   function userForm(u) {
@@ -1007,10 +1019,13 @@
 
   /* ---------- form işleyicileri ---------- */
   const FORMS = {
-    announce(fd) {
-      const text = String(fd.get('text') || '').trim();
-      S.updateSettings({ announce: text ? { text, at: S.isoDate(S.clock.today()) } : null });
-      render(); toast(text ? 'Duyuru yayınlandı.' : 'Duyuru kaldırıldı.');
+    announce(fd, form) {
+      const text = String(fd.get('text') || '').trim(), until = String(fd.get('until') || ''), id = form.dataset.id, l = announceList().slice();
+      if (!text) return;
+      const at = S.isoDate(S.clock.today());
+      if (id) { const a = l.find((x) => x.id === id); if (a) { a.text = text; a.until = until; } }
+      else { if (l.length >= 5) { toast('En fazla 5 duyuru olabilir. Önce birini silin.'); return; } l.push({ id: 'a' + Date.now().toString(36), text, at, until }); }
+      saveAnnounces(l); closeModal(); render(); toast('Duyuru yayınlandı.');
     },
     async srvurl(fd, form) {
       const st = document.getElementById('srv-status'), btn = form.querySelector('button.btn.primary');
@@ -1360,7 +1375,9 @@
       toast(ok ? 'Sunucuya gönderildi.' : 'Sunucuya ulaşılamadı.');
     },
     async 'srv-refresh'() { await srvRefresh(); },
-    'announce-clear'() { S.updateSettings({ announce: null }); render(); toast('Duyuru kaldırıldı.'); },
+    'announce-new'() { openModal(annForm(null)); },
+    'announce-edit'(el) { const a = announceList().find((x) => x.id === el.dataset.id); if (a) openModal(annForm(a)); },
+    'announce-del'(el) { if (!window.confirm('Duyuru silinsin mi?')) return; saveAnnounces(announceList().filter((x) => x.id !== el.dataset.id)); render(); toast('Duyuru silindi.'); },
     'claim-ok'(el) {
       const c = srvClaim(el.dataset.id); if (!c) return;
       openModal('<form data-form="claim-ok" data-id="' + c.id + '"><h2>Ödemeyi onayla</h2><dl class="infodl"><dt>Daire</dt><dd>' + esc(userFlatLabel(c.user)) + '</dd><dt>Konu</dt><dd>' + esc(c.label) + '</dd>' + (c.note ? '<dt>Sakinin notu</dt><dd>' + esc(c.note) + '</dd>' : '') + '</dl>' +
@@ -1525,20 +1542,32 @@
     }
   }
 
+  /* ---------- bekleme göstergesi ---------- */
+  const BUSY_ACT = { 'srv-refresh': 'Yenileniyor…', 'srv-sync': 'Eşitleniyor…', 'drive-sync': 'Eşitleniyor…', 'drive-connect': 'Bağlanılıyor…', 'user-reset': 'Hazırlanıyor…', 'req-task': 'Dönüştürülüyor…' };
+  const BUSY_FORM = { srvurl: 'Bağlanılıyor…', 'claim-ok': 'Onaylanıyor…', 'claim-red': 'Reddediliyor…', req: 'Kaydediliyor…', user: 'Kaydediliyor…' };
+  function spin(btn, r, txt) {
+    if (!btn || !r || typeof r.then !== 'function' || btn.classList.contains('busy')) return;
+    const old = btn.textContent;
+    btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true'); btn.style.pointerEvents = 'none';
+    if (txt && btn.children.length === 0) btn.textContent = txt;
+    const done = () => { if (!btn.isConnected) return; btn.classList.remove('busy'); btn.removeAttribute('aria-busy'); btn.style.pointerEvents = ''; if (txt && btn.children.length === 0) btn.textContent = old; };
+    r.then(done, done);
+  }
+
   /* ---------- olay bağlama ---------- */
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
     if (ui.repMenu && !e.target.closest('.savewrap')) { ui.repMenu = false; render(); }
     if (!el) return;
     const fn = ACTS[el.dataset.act];
-    if (fn) fn(el, e);
+    if (fn) spin(el, fn(el, e), BUSY_ACT[el.dataset.act]);
   });
   document.addEventListener('submit', (e) => {
     const f = e.target.closest('form[data-form]');
     if (!f) return;
     e.preventDefault();
     const h = FORMS[f.dataset.form];
-    if (h) h(new FormData(f), f);
+    if (h) spin(e.submitter || f.querySelector('button.btn.primary'), h(new FormData(f), f), BUSY_FORM[f.dataset.form] || 'Kaydediliyor…');
   });
   document.addEventListener('change', (e) => {
     const t = e.target;

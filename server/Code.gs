@@ -4,7 +4,7 @@
    Uygulama, aşağıdaki ADMIN_KEY değerini otomatik doldurur; elle değiştirmeyin. */
 
 var ADMIN_KEY = '__ADMIN_KEY__';
-var SERVER_VERSION = 3;
+var SERVER_VERSION = 4;
 var FILE_NAME = 'apartman-sunucu.json';
 var MAX_FAIL = 5;          // art arda yanlış şifre sayısı
 var LOCK_MIN = 15;         // kilit süresi (dakika)
@@ -50,6 +50,7 @@ function fillState(st) {
   st.reqs = st.reqs || [];
   st.log = st.log || [];
   st.announce = st.announce || null;
+  st.announces = st.announces || [];
   st.appUrl = st.appUrl || '';
   st.secret = st.secret || (Utilities.getUuid() + Utilities.getUuid());
   return st;
@@ -136,7 +137,15 @@ function admin(a, b, st) {
     for (k in st.users) if (st.users.hasOwnProperty(k) && !seen[k]) { delete st.users[k]; delete st.blocks[k]; }
     var bl = b.blocks || {};
     for (k in bl) if (bl.hasOwnProperty(k) && seen[k] && !st.users[k].off) st.blocks[k] = bl[k];
-    if (b.hasOwnProperty('announce')) st.announce = (b.announce && b.announce.text) ? { text: clip(b.announce.text, 600), at: clip(b.announce.at, 40) } : null;
+    if (b.hasOwnProperty('announces') && b.announces instanceof Array) {
+      var an = [];
+      for (var ai = 0; ai < b.announces.length && an.length < 5; ai++) {
+        var a = b.announces[ai];
+        if (a && a.text) an.push({ id: clip(a.id, 40), text: clip(a.text, 600), at: clip(a.at, 40), until: clip(a.until, 10) });
+      }
+      st.announces = an;
+      st.announce = null;
+    }
     if (b.appUrl) st.appUrl = clip(b.appUrl, 300);
     if (b.apt) st.apt = clip(b.apt, 80);
     return { ok: true, ver: SERVER_VERSION };
@@ -177,9 +186,17 @@ function admin(a, b, st) {
 }
 
 /* ---------- sakin işlemleri ---------- */
+function liveAnnounces(st) {
+  var today = Utilities.formatDate(new Date(), 'Europe/Istanbul', 'yyyy-MM-dd'), out = [];
+  var l = st.announces || [];
+  if (!l.length && st.announce && st.announce.text) l = [st.announce];
+  for (var i = 0; i < l.length; i++) if (!l[i].until || String(l[i].until) >= today) out.push(l[i]);
+  return out;
+}
+
 function payload(st, name, token) {
   var own = function (l) { var o = []; for (var i = l.length - 1; i >= 0 && o.length < 60; i--) if (l[i].user === name) o.push(l[i]); return o; };
-  var out = { ok: true, user: name, block: st.blocks[name] || null, announce: st.announce, claims: own(st.claims), reqs: own(st.reqs), now: Date.now() };
+  var out = { ok: true, user: name, block: st.blocks[name] || null, announces: liveAnnounces(st), claims: own(st.claims), reqs: own(st.reqs), now: Date.now() };
   if (token) out.token = token;
   return out;
 }
