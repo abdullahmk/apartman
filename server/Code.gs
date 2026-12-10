@@ -1,0 +1,250 @@
+/* Apartman Yönetimi · sunucu betiği (Google Apps Script)
+   Sakin girişi, şifre değiştirme, ödeme bildirimi, talepler ve duyuru için küçük bir sunucudur.
+   Veriler, bu betiği yayınlayan Google hesabının Drive'ında "apartman-sunucu.json" dosyasında durur.
+   Uygulama, aşağıdaki ADMIN_KEY değerini otomatik doldurur; elle değiştirmeyin. */
+
+var ADMIN_KEY = '__ADMIN_KEY__';
+var SERVER_VERSION = 1;
+var FILE_NAME = 'apartman-sunucu.json';
+var MAX_FAIL = 5;          // art arda yanlış şifre sayısı
+var LOCK_MIN = 15;         // kilit süresi (dakika)
+var TOKEN_DAYS = 30;       // oturum süresi
+var TOPICS = ['Arıza', 'Temizlik', 'Güvenlik', 'Diğer'];
+
+function doGet() {
+  return ContentService.createTextOutput('Apartman sunucusu çalışıyor.');
+}
+
+function doPost(e) {
+  var out;
+  try {
+    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    out = handle(body);
+  } catch (err) {
+    out = { ok: false, error: 'server', msg: String(err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---------- depolama ---------- */
+function loadState() {
+  var it = DriveApp.getFilesByName(FILE_NAME);
+  if (it.hasNext()) {
+    var f = it.next();
+    var st = JSON.parse(f.getBlob().getDataAsString() || '{}');
+    return fillState(st);
+  }
+  var st0 = fillState({});
+  DriveApp.createFile(FILE_NAME, JSON.stringify(st0), 'text/plain');
+  return st0;
+}
+function saveState(st) {
+  var it = DriveApp.getFilesByName(FILE_NAME);
+  var s = JSON.stringify(st);
+  if (it.hasNext()) it.next().setContent(s); else DriveApp.createFile(FILE_NAME, s, 'text/plain');
+}
+function fillState(st) {
+  st.users = st.users || {};
+  st.blocks = st.blocks || {};
+  st.claims = st.claims || [];
+  st.reqs = st.reqs || [];
+  st.log = st.log || [];
+  st.announce = st.announce || null;
+  st.appUrl = st.appUrl || '';
+  st.secret = st.secret || (Utilities.getUuid() + Utilities.getUuid());
+  return st;
+}
+function withState(fn) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var st = loadState();
+    var r = fn(st);
+    saveState(st);
+    return r;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- yardımcılar ---------- */
+function norm(u) { return String(u == null ? '' : u).trim().toLowerCase(); }
+function hex(bytes) { var s = ''; for (var i = 0; i < bytes.length; i++) s += ('0' + (bytes[i] & 255).toString(16)).slice(-2); return s; }
+function sha(s) { return hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)); }
+function hmac(s, key) { return hex(Utilities.computeHmacSha256Signature(s, key)); }
+function nowIso() { return new Date().toISOString(); }
+function logAdd(st, text) { st.log.push({ t: nowIso(), text: text }); if (st.log.length > 200) st.log = st.log.slice(-200); }
+function newId() { return Utilities.getUuid().replace(/-/g, '').slice(0, 10); }
+function clip(s, n) { return String(s == null ? '' : s).slice(0, n); }
+
+function makeToken(st, name, u) {
+  var exp = Date.now() + TOKEN_DAYS * 86400000;
+  return name + '|' + exp + '|' + hmac(name + '|' + exp + '|' + String(u.h).slice(0, 16), st.secret);
+}
+function whoIs(st, token) {
+  var t = String(token || '');
+  var i2 = t.lastIndexOf('|'); if (i2 < 0) return null;
+  var i1 = t.lastIndexOf('|', i2 - 1); if (i1 < 0) return null;
+  var name = t.slice(0, i1), exp = Number(t.slice(i1 + 1, i2)), sig = t.slice(i2 + 1);
+  var u = st.users[name];
+  if (!u || !u.h || !(exp > Date.now())) return null;
+  if (hmac(name + '|' + exp + '|' + String(u.h).slice(0, 16), st.secret) !== sig) return null;
+  return name;
+}
+function notify(st, subject, body) {
+  try {
+    var to = Session.getEffectiveUser().getEmail();
+    if (to) MailApp.sendEmail(to, subject, body + (st.appUrl ? '\n\nUygulamayı aç: ' + st.appUrl + '#/bekleyenler' : ''));
+  } catch (e) { /* e-posta gönderilemese de işlem sürer */ }
+}
+function flatLabel(st, name) {
+  var u = st.users[name] || {}, f = u.flat || {};
+  return 'Daire ' + (f.no || '?') + (f.name ? ' · ' + f.name : '');
+}
+
+/* ---------- yönlendirme ---------- */
+function handle(b) {
+  var a = String(b.action || '');
+  if (a.indexOf('a_') === 0) {
+    if (!b.key || ADMIN_KEY.slice(0, 7) === '__ADMIN' || b.key !== ADMIN_KEY) return { ok: false, error: 'auth' };
+    return withState(function (st) { return admin(a, b, st); });
+  }
+  return withState(function (st) { return resident(a, b, st); });
+}
+
+/* ---------- yönetici işlemleri ---------- */
+function admin(a, b, st) {
+  var i, k;
+  if (a === 'a_push') {
+    var seen = {};
+    var us = b.users || [];
+    for (i = 0; i < us.length; i++) {
+      var n = norm(us[i].username); if (!n) continue;
+      seen[n] = 1;
+      var r = st.users[n];
+      if (!r) r = st.users[n] = { created: Date.now(), fail: 0, lock: 0, lastLogin: 0, pwChanged: 0 };
+      r.flat = { no: clip(us[i].flat && us[i].flat.no, 20), name: clip(us[i].flat && us[i].flat.name, 80) };
+      if (us[i].pv) {
+        r.salt = newId() + newId();
+        r.h = sha(r.salt + String(us[i].pv));
+        r.fail = 0; r.lock = 0; r.pwChanged = 0;
+        logAdd(st, 'Şifre yönetici tarafından belirlendi: @' + n);
+      }
+    }
+    for (k in st.users) if (st.users.hasOwnProperty(k) && !seen[k]) { delete st.users[k]; delete st.blocks[k]; }
+    var bl = b.blocks || {};
+    for (k in bl) if (bl.hasOwnProperty(k) && seen[k]) st.blocks[k] = bl[k];
+    if (b.hasOwnProperty('announce')) st.announce = (b.announce && b.announce.text) ? { text: clip(b.announce.text, 600), at: clip(b.announce.at, 40) } : null;
+    if (b.appUrl) st.appUrl = clip(b.appUrl, 300);
+    return { ok: true, ver: SERVER_VERSION };
+  }
+  if (a === 'a_list') {
+    var um = {};
+    for (k in st.users) if (st.users.hasOwnProperty(k)) um[k] = { hasPw: !!st.users[k].h, lastLogin: st.users[k].lastLogin || 0, pwChanged: st.users[k].pwChanged || 0 };
+    return { ok: true, ver: SERVER_VERSION, now: Date.now(), claims: st.claims.slice(-200), reqs: st.reqs.slice(-200), users: um, log: st.log.slice(-60) };
+  }
+  if (a === 'a_claim') {
+    for (i = 0; i < st.claims.length; i++) if (st.claims[i].id === b.id) {
+      var c = st.claims[i];
+      if (b.status !== 'onay' && b.status !== 'red') return { ok: false, error: 'bad' };
+      if (c.status === 'bekliyor') {
+        c.status = b.status; c.reason = clip(b.reason, 300); c.decidedAt = Date.now();
+        logAdd(st, (b.status === 'onay' ? 'Ödeme onaylandı: ' : 'Ödeme reddedildi: ') + flatLabel(st, c.user) + ' · ' + c.label);
+      }
+      return { ok: true };
+    }
+    return { ok: false, error: 'notfound' };
+  }
+  if (a === 'a_req') {
+    for (i = 0; i < st.reqs.length; i++) if (st.reqs[i].id === b.id) {
+      var q = st.reqs[i];
+      var okS = { alindi: 1, islemde: 1, cozuldu: 1, red: 1 };
+      if (b.status && !okS[b.status]) return { ok: false, error: 'bad' };
+      var was = q.status;
+      if (b.status) q.status = b.status;
+      if (b.hasOwnProperty('note')) q.note = clip(b.note, 300);
+      if (b.hasOwnProperty('taskId')) q.taskId = clip(b.taskId, 40);
+      q.upd = Date.now();
+      if (was !== q.status) logAdd(st, 'Talep ' + q.status + ': ' + flatLabel(st, q.user) + ' · ' + q.title);
+      return { ok: true };
+    }
+    return { ok: false, error: 'notfound' };
+  }
+  return { ok: false, error: 'unknown' };
+}
+
+/* ---------- sakin işlemleri ---------- */
+function payload(st, name, token) {
+  var own = function (l) { var o = []; for (var i = l.length - 1; i >= 0 && o.length < 60; i--) if (l[i].user === name) o.push(l[i]); return o; };
+  var out = { ok: true, user: name, block: st.blocks[name] || null, announce: st.announce, claims: own(st.claims), reqs: own(st.reqs), now: Date.now() };
+  if (token) out.token = token;
+  return out;
+}
+function canSend(st, name) {
+  var b = st.blocks[name];
+  return !!(b && b.perms && b.perms.bildir);
+}
+
+function resident(a, b, st) {
+  var n, u, i;
+  if (a === 'login') {
+    n = norm(b.u); u = st.users[n];
+    if (!u || !u.h) return { ok: false, error: 'bad' };
+    if ((u.lock || 0) > Date.now()) return { ok: false, error: 'locked', until: u.lock };
+    if (sha(u.salt + String(b.v || '')) !== u.h) {
+      u.fail = (u.fail || 0) + 1;
+      if (u.fail >= MAX_FAIL) { u.lock = Date.now() + LOCK_MIN * 60000; u.fail = 0; logAdd(st, 'Çok sayıda hatalı giriş, hesap kilitlendi: @' + n); }
+      return { ok: false, error: 'bad' };
+    }
+    u.fail = 0; u.lock = 0; u.lastLogin = Date.now();
+    logAdd(st, 'Giriş: ' + flatLabel(st, n) + ' (@' + n + ')');
+    return payload(st, n, makeToken(st, n, u));
+  }
+  n = whoIs(st, b.token);
+  if (!n) return { ok: false, error: 'session' };
+  u = st.users[n];
+  if (a === 'data') return payload(st, n);
+  if (a === 'chpw') {
+    var nv = String(b.nv || '');
+    if (sha(u.salt + String(b.v || '')) !== u.h) return { ok: false, error: 'bad' };
+    if (nv.length < 20) return { ok: false, error: 'weak' };
+    u.salt = newId() + newId(); u.h = sha(u.salt + nv); u.pwChanged = Date.now();
+    logAdd(st, 'Şifre değiştirildi: ' + flatLabel(st, n) + ' (@' + n + ')');
+    return payload(st, n, makeToken(st, n, u));
+  }
+  if (a === 'claim') {
+    if (!canSend(st, n)) return { ok: false, error: 'perm' };
+    var blk = st.blocks[n], kind = b.kind === 'katki' ? 'katki' : 'aidat', ref = String(b.ref || ''), label = '', max = 0;
+    if (kind === 'aidat' && blk.aidat && blk.aidat.rows) {
+      for (i = 0; i < blk.aidat.rows.length; i++) if (blk.aidat.rows[i].p === ref && blk.aidat.rows[i].state === 'due') { label = 'Aidat · ' + blk.aidat.rows[i].label; max = Number(blk.aidat.rows[i].amount); }
+    } else if (kind === 'katki' && blk.katki) {
+      for (i = 0; i < blk.katki.length; i++) if (blk.katki[i].id === ref && blk.katki[i].rest > 0) { label = 'Katkı payı · ' + blk.katki[i].title; max = Number(blk.katki[i].rest); }
+    }
+    if (!label) return { ok: false, error: 'nodebt' };
+    var amount = Math.round(Number(b.amount) * 100) / 100;
+    if (!(amount > 0) || amount > max + 0.001) return { ok: false, error: 'amount', max: max };
+    for (i = 0; i < st.claims.length; i++) if (st.claims[i].user === n && st.claims[i].kind === kind && st.claims[i].ref === ref && st.claims[i].status === 'bekliyor') return { ok: false, error: 'dup' };
+    var c = { id: newId(), user: n, kind: kind, ref: ref, label: label, amount: amount, note: clip(b.note, 300), at: Date.now(), status: 'bekliyor', reason: '' };
+    st.claims.push(c);
+    if (st.claims.length > 600) st.claims = st.claims.slice(-600);
+    logAdd(st, 'Ödeme bildirimi: ' + flatLabel(st, n) + ' · ' + label + ' · ' + amount);
+    notify(st, flatLabel(st, n) + ' · ' + label + ' · ödeme bildirimi',
+      flatLabel(st, n) + ' ödeme bildirdi.\n\nKonu: ' + label + '\nTutar: ' + amount + ' TL' + (c.note ? '\nNot: ' + c.note : ''));
+    return payload(st, n);
+  }
+  if (a === 'req') {
+    if (!canSend(st, n)) return { ok: false, error: 'perm' };
+    var topic = TOPICS.indexOf(b.topic) >= 0 ? b.topic : 'Diğer', title = clip(b.title, 100).trim(), text = clip(b.text, 1000).trim();
+    if (title.length < 3) return { ok: false, error: 'title' };
+    var open = 0;
+    for (i = 0; i < st.reqs.length; i++) if (st.reqs[i].user === n && (st.reqs[i].status === 'alindi' || st.reqs[i].status === 'islemde')) open++;
+    if (open >= 3) return { ok: false, error: 'limit' };
+    var q = { id: newId(), user: n, topic: topic, title: title, text: text, at: Date.now(), status: 'alindi', note: '', taskId: '' };
+    st.reqs.push(q);
+    if (st.reqs.length > 600) st.reqs = st.reqs.slice(-600);
+    logAdd(st, 'Talep: ' + flatLabel(st, n) + ' · ' + topic + ' · ' + title);
+    notify(st, flatLabel(st, n) + ' · ' + topic + ': ' + title, flatLabel(st, n) + ' yeni talep gönderdi.\n\nKonu: ' + topic + '\nBaşlık: ' + title + (text ? '\n\n' + text : ''));
+    return payload(st, n);
+  }
+  return { ok: false, error: 'unknown' };
+}

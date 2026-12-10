@@ -348,3 +348,45 @@ body.resizing { cursor: col-resize; user-select: none; }
 .reprow { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .reprow > .f { flex: 0 1 280px; min-width: 160px; }
 .reprow > .f:nth-child(2) { flex-basis: 200px; }
+.chlog { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13.5px; }
+.undobox { margin: 0 0 12px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+.undobox summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+
+/* sakin görünümü */
+body.rs-mode #app { display: block; }
+.rs { max-width: 920px; margin: 0 auto; padding: 14px 14px 40px; }
+.rs-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0 14px; font-size: 17px; }
+.rs-card { max-width: 420px; margin: 24px auto; }
+.rs-form { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: grid; gap: 10px; }
+.rs-who { display: grid; gap: 2px; margin-bottom: 8px; }
+.rs-who small, .rs-prev { color: var(--muted); font-size: 12px; display: block; }
+.rs-body { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 8px; }
+.rs-kpis { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.rs-kpis > div { flex: 1 1 140px; background: var(--surface2); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; }
+.rs-kpis small { color: var(--muted); font-size: 12px; }
+.rs-kpis b { font-size: 20px; } .rs-kpis b.warn { color: var(--warn); }
+.rs-scroll { overflow-x: auto; }
+.rs-t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.rs-t th, .rs-t td { padding: 8px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.rs-t th.r, .rs-t td.r { text-align: right; }
+.rs-t th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.rs-err { color: var(--warn); font-weight: 600; }
+.rs-code textarea { width: 100%; }
+
+/* sunucu: bekleyenler, rozet, duyuru, talepler */
+.nbadge { background: var(--danger); color: #fff; border-radius: 99px; font-size: 11px; font-weight: 700; line-height: 1; padding: 3px 7px; margin-left: auto; }
+.bb-item { position: relative; }
+.bb-item .nbadge { position: absolute; top: 4px; left: calc(50% + 8px); margin: 0; }
+.pendbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 12px; border-radius: 12px; background: var(--chip-warn-bg); color: var(--chip-warn); text-decoration: none; font-weight: 600; }
+.tag { display: inline-block; padding: 1px 7px; margin-right: 6px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); color: var(--muted); font-size: 11px; font-weight: 600; }
+.steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
+#srv-code { font: 12px/1.4 ui-monospace, Consolas, monospace; }
+.btn.sm { padding: 4px 10px; min-height: 30px; font-size: 13px; }
+.rs-ann { background: var(--bubble); color: #fff; border-radius: 10px; padding: 9px 12px; margin: 0 0 10px; }
+.rs-ok { color: var(--in); font-weight: 600; }
+.rs-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.rs-item { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+.rs-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rs-form textarea { width: 100%; }
+.rs-act { margin-top: 6px; }
+.rs-act small { display: block; }

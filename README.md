@@ -51,3 +51,7 @@ Her cihazda ilk açılışta: *Google Drive'dan kayıtlarımı getir* (ya da Aya
   Ayarlar → *Takvime ekle* ile tekrarlayan takvim etkinliği oluşturun.
 - Yönetici değişirse: Ayarlar → *Devir dosyası oluştur*. Yeni yönetici dosyayı kendi cihazında yükler. Devir dosyası aynı zamanda yedektir.
 - Uygulamayı güncellemek için GitHub'da dosyaların üzerine yazın; yeni sürüm uygulamayı iki kez açınca devreye girer.
+
+
+## Sakin girişi
+Sakin girişi ücretsiz bir Google Apps Script sunucusuyla çalışır. Ayarlar → Kullanıcılar → **Sunucuyu kur** adımlarını izleyin (kod `server/Code.gs`, yönetici anahtarı otomatik doldurulur). Sunucu bağlanınca veriler kendiliğinden gönderilir; sakinler `…/#/sakin/<kod>` adresinden girer. Sakin şifresini kendisi değiştirebilir, ödeme bildirimi ve talep gönderebilir; yönetici **Bekleyenler** ekranından onaylar/reddeder, talebi işe dönüştürür. Yeni bildirim ve taleplerde yöneticiye e-posta gider. Duyurular Kullanıcılar sekmesinden yayınlanır. Şifreler sunucuya düz metin gitmez (tarayıcıda PBKDF2 ile türetilen doğrulayıcı gönderilir), 5 hatalı denemede hesap 15 dakika kilitlenir.

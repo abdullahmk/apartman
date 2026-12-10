@@ -1,0 +1,295 @@
+/* Sakin görünümü: Apps Script sunucusuyla çalışır (giriş, şifre değiştirme, ödeme bildirimi, talepler, duyuru).
+   Şifre sunucuya hiç düz metin olarak gitmez: tarayıcıda PBKDF2 ile türetilen bir doğrulayıcı gönderilir. */
+(function (g) {
+  'use strict';
+  const APT = g.APT = g.APT || {};
+  const enc = new TextEncoder();
+  const subtle = (g.crypto || {}).subtle;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const b64 = (buf) => { const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); };
+  const norm = (u) => String(u || '').trim().toLowerCase();
+
+  async function verifier(username, password) {
+    const base = await subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode('apt:' + norm(username)), iterations: 100000, hash: 'SHA-256' }, base, 256);
+    return b64(bits);
+  }
+  function genPassword() {
+    const ch = 'abcdefghjkmnpqrstuvwxyz23456789', a = g.crypto.getRandomValues(new Uint8Array(8));
+    return Array.from(a).map((x) => ch[x % ch.length]).join('');
+  }
+
+  /* ---------- sunucu adresi ---------- */
+  const URL_RE = /^https:\/\/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)\/exec\/?$/;
+  const idFromUrl = (u) => { const m = URL_RE.exec(String(u || '').trim()); return m ? m[1] : ''; };
+  const urlFromId = (id) => 'https://script.google.com/macros/s/' + id + '/exec';
+  async function call(url, body) {
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const to = ctl ? setTimeout(() => ctl.abort(), 30000) : 0;
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow', signal: ctl ? ctl.signal : undefined });
+      const j = await r.json();
+      return j && typeof j === 'object' ? j : { ok: false, error: 'net' };
+    } catch (e) { return { ok: false, error: 'net' }; } finally { if (to) clearTimeout(to); }
+  }
+
+  /* ---------- yönetici tarafı: bir kullanıcının bölümünü hazırla ---------- */
+  function blockFor(u) {
+    const S = APT.store, st = S.get().settings, f = S.flatById(u.flatId), p = Object.assign({}, u.perms || {});
+    if (p.bildir === undefined) p.bildir = u.role === 'Sakin';
+    const dues = Number(st.monthlyDues) || 0, cur = S.curYm(), paid = S.paidSet();
+    const iso = S.isoDate(S.clock.today());
+    const prevOf = (h) => (h ? { name: h.name || '', role: h.role || '' } : null);
+    const b = { v: 2, apt: st.apartmentName || '', at: iso, role: u.role, perms: p, flat: f ? { no: f.no, name: f.name || f.ownerName || '' } : null };
+    if (f && p.aidat) {
+      if (f.noDues) b.aidat = { muaf: true, rows: [], odenen: 0, borc: 0 };
+      else {
+        const txs = S.txs();
+        let od = 0, br = 0;
+        const rows = S.monthsBetween(S.flatStart(f), cur).reverse().map((per) => {
+          const t = txs.find((x) => x.type === 'gelir' && x.category === 'Aidat' && x.flatId === f.id && x.period === per);
+          if (t) { od += Number(t.amount); return { p: per, label: S.monthLabel(per), state: 'ok', date: t.date, amount: Number(t.amount) }; }
+          if (S.isOverdue(per)) { br += dues; return { p: per, label: S.monthLabel(per), state: 'due', amount: dues, prev: prevOf(S.residentFor(f, per)) }; }
+          return { p: per, label: S.monthLabel(per), state: 'fut', amount: dues };
+        });
+        b.aidat = { muaf: false, rows, odenen: od, borc: br };
+      }
+    }
+    if (f && p.katki) {
+      b.katki = S.shareTasks().filter((t) => S.shareFlats(t).some((x) => x.id === f.id)).map((t) => {
+        const s = S.shareState(t, f), h = S.residentForDate(f, S.shareDate(t));
+        return { id: t.id, title: t.title, amount: s.amount, paid: s.paid, rest: s.rest, due: t.share.due || '', state: s.rest <= 0 ? 'ok' : s.paid > 0 ? 'part' : s.overdue ? 'due' : 'fut', prev: prevOf(h) };
+      });
+    }
+    if (p.isler) {
+      b.isler = S.tasks().map((t) => ({ title: t.title, status: t.status || 'open', priority: t.priority || 'normal', due: t.due || '', doneAt: t.doneAt || '' }));
+    }
+    if (p.rehber) {
+      b.rehber = S.flats().map((x) => ({ no: x.no, role: x.name ? x.role : 'Ev boş', name: x.name || '', phone: x.phone || '', ownerName: x.ownerName || '', ownerPhone: x.ownerPhone || '', emergencyName: x.emergencyName || '', emergencyPhone: x.emergencyPhone || '', plate: x.plate || '', job: x.job || '', moveIn: x.moveIn || '' }));
+    }
+    if (p.ozet) {
+      b.ozet = S.flats().map((x) => {
+        const late = x.noDues ? 0 : S.flatLate(x, paid).length;
+        let kr = 0; S.shareTasks().forEach((t) => { if (S.shareFlats(t).some((y) => y.id === x.id)) kr += S.shareState(t, x).rest; });
+        return { no: x.no, name: x.name || x.ownerName || '', aidatAy: late, aidat: late * dues, katki: kr };
+      });
+    }
+    return b;
+  }
+
+  /* ---------- sakin tarafı ---------- */
+  const money = (n) => '₺' + Number(n || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+  const fmtD = (iso) => (iso ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' + iso.slice(0, 4) : '');
+  const fmtT = (ms) => { if (!ms) return ''; const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear(); };
+  const kind = (h) => (h && h.role === 'Kiracı' ? 'kiracı' : h && h.role === 'Ev sahibi' ? 'ev sahibi' : 'sakin');
+  const STAT = { open: 'Açık', doing: 'Devam ediyor', done: 'Tamamlandı' };
+  const PRIO = { high: 'Yüksek', normal: 'Normal', low: 'Düşük' };
+  const REQ = { alindi: ['Alındı', 'warn'], islemde: ['İşlemde', ''], cozuldu: ['Çözüldü', 'ok'], red: ['Reddedildi', 'warn'] };
+  const TOPICS = ['Arıza', 'Temizlik', 'Güvenlik', 'Diğer'];
+  const ERR = {
+    bad: 'Kullanıcı adı veya şifre hatalı.',
+    locked: 'Çok sayıda hatalı deneme. 15 dakika sonra tekrar deneyin.',
+    net: 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.',
+    nourl: 'Sunucu adresi bulunamadı. Yöneticinizin verdiği giriş adresini kullanın.',
+    session: 'Oturum süresi doldu, lütfen yeniden giriş yapın.',
+    perm: 'Bu işlem için yetkiniz yok.',
+    nodebt: 'Bu kalem için bildirim yapılamaz (borç görünmüyor).',
+    amount: 'Tutar borçtan büyük olamaz.',
+    dup: 'Bu kalem için zaten onay bekleyen bir bildiriminiz var.',
+    title: 'Başlık en az 3 karakter olmalı.',
+    limit: 'En fazla 3 açık talebiniz olabilir. Mevcut taleplerden biri sonuçlanınca yenisini gönderebilirsiniz.',
+    weak: 'Yeni şifre çok kısa.',
+    server: 'Sunucu hatası. Biraz sonra tekrar deneyin.',
+  };
+  const errText = (r) => ERR[r && r.error] || ERR.server;
+
+  function tabsOf(b) {
+    const p = b.perms || {}, t = [];
+    if (p.aidat) t.push(['aidat', 'Aidat']);
+    if (p.katki) t.push(['katki', 'Katkı payı']);
+    if (p.isler) t.push(['isler', 'İşler']);
+    if (p.rehber) t.push(['rehber', 'Daire rehberi']);
+    if (p.ozet) t.push(['ozet', 'Genel durum']);
+    if (p.bildir) t.push(['talep', 'Talepler']);
+    t.push(['hesap', 'Hesabım']);
+    return t;
+  }
+  const chip = (s, t) => '<span class="chip' + (s ? ' ' + s : '') + '">' + esc(t) + '</span>';
+  const prevNote = (h) => (h ? '<small class="rs-prev">Önceki ' + kind(h) + ': ' + esc(h.name || 'isimsiz') + '</small>' : '');
+  function table(head, rows) { return '<div class="rs-scroll"><table class="rs-t"><thead><tr>' + head.map((h) => '<th' + (h[1] ? ' class="r"' : '') + '>' + esc(h[0]) + '</th>').join('') + '</tr></thead><tbody>' + rows.map((r) => '<tr>' + r.map((c, i) => '<td' + (head[i] && head[i][1] ? ' class="r"' : '') + '>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'; }
+
+  function mount() {
+    const root = document.getElementById('app');
+    document.body.classList.add('rs-mode');
+    let sess = null, tab = '', panel = null, flash = '', url = '', busy = false;
+    const resolveUrl = () => {
+      const m = /^#\/sakin\/([A-Za-z0-9_-]+)/.exec(g.location.hash);
+      try {
+        if (m) { g.localStorage.setItem('apt.srvId', m[1]); return urlFromId(m[1]); }
+        const s = g.localStorage.getItem('apt.srvId'); if (s) return urlFromId(s);
+      } catch (e) { if (m) return urlFromId(m[1]); }
+      return '';
+    };
+    const claimOf = (k, ref) => {
+      const l = (sess.claims || []).filter((c) => c.kind === k && c.ref === ref);
+      return { pending: l.find((c) => c.status === 'bekliyor'), last: l[0] };
+    };
+    const claimCell = (k, ref, label, max) => {
+      const c = claimOf(k, ref);
+      if (c.pending) return chip('warn', 'Onay bekliyor') + '<small class="rs-prev">' + money(c.pending.amount) + ' · ' + fmtT(c.pending.at) + '</small>';
+      const btn = '<button type="button" class="btn ghost sm" data-claim="' + k + '" data-ref="' + esc(ref) + '" data-label="' + esc(label) + '" data-max="' + max + '">Ödedim</button>';
+      if (c.last && c.last.status === 'red') return chip('warn', 'Reddedildi') + (c.last.reason ? '<small class="rs-prev">' + esc(c.last.reason) + '</small>' : '') + '<br>' + btn;
+      return btn;
+    };
+    const canClaim = () => !!((sess.block.perms || {}).bildir);
+
+    function viewAidat(b) {
+      const a = b.aidat;
+      if (!a) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
+      if (a.muaf) return '<p class="muted">Bu daire aidat takibi dışındadır.</p>';
+      const cc = canClaim();
+      const head = [['Dönem'], ['Durum'], ['Ödeme tarihi'], ['Tutar', 1]];
+      return '<div class="rs-kpis"><div><small>Ödenen aidat</small><b>' + money(a.odenen) + '</b></div><div><small>Güncel borç</small><b class="' + (a.borc ? 'warn' : '') + '">' + money(a.borc) + '</b></div></div>' +
+        table(head, a.rows.map((r) => {
+          const act = cc && r.state === 'due' && !r.prev ? '<div class="rs-act">' + claimCell('aidat', r.p, 'Aidat · ' + r.label, r.amount) + '</div>' : '';
+          return [esc(r.label), (r.state === 'ok' ? chip('ok', 'Ödendi') : r.state === 'due' ? chip('warn', 'Borç') + prevNote(r.prev) : chip('', 'Vadesi gelmedi')) + act, r.date ? fmtD(r.date) : '—', money(r.amount)];
+        }));
+    }
+    function viewKatki(b) {
+      if (!b.katki) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
+      if (!b.katki.length) return '<p class="muted">Katkı payı toplanan bir iş yok.</p>';
+      const cc = canClaim();
+      const tr = b.katki.reduce((x, k) => x + (k.rest > 0 && (k.state === 'due' || k.prev) ? k.rest : 0), 0);
+      const head = [['İş'], ['Durum'], ['Son ödeme'], ['Tutar', 1], ['Ödenen', 1], ['Kalan', 1]];
+      return '<div class="rs-kpis"><div><small>Ödenen</small><b>' + money(b.katki.reduce((x, k) => x + k.paid, 0)) + '</b></div><div><small>Kalan borç</small><b class="' + (tr ? 'warn' : '') + '">' + money(tr) + '</b></div></div>' +
+        table(head, b.katki.map((k) => {
+          const act = cc && k.rest > 0 && !k.prev ? '<div class="rs-act">' + claimCell('katki', k.id, 'Katkı payı · ' + k.title, k.rest) + '</div>' : '';
+          return [esc(k.title) + prevNote(k.prev), (k.state === 'ok' ? chip('ok', 'Ödendi') : k.state === 'part' ? chip('', 'Kısmi') : k.state === 'due' ? chip('warn', 'Borç') : chip('', 'Vadesi gelmedi')) + act, k.due ? fmtD(k.due) : '—', money(k.amount), money(k.paid), money(k.rest)];
+        }));
+    }
+    function viewIsler(b) {
+      if (!b.isler) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
+      if (!b.isler.length) return '<p class="muted">Henüz iş eklenmemiş.</p>';
+      const order = { doing: 0, open: 1, done: 2 };
+      const l = b.isler.slice().sort((x, y) => (order[x.status] - order[y.status]) || String(x.due || '9999').localeCompare(String(y.due || '9999')));
+      return table([['İş'], ['Durum'], ['Öncelik'], ['Tarih']], l.map((t) => [esc(t.title), chip(t.status === 'done' ? 'ok' : t.status === 'doing' ? '' : 'warn', STAT[t.status] || 'Açık'), esc(PRIO[t.priority] || 'Normal'), t.status === 'done' ? (t.doneAt ? 'Bitti: ' + fmtD(t.doneAt) : '—') : (t.due ? 'Son: ' + fmtD(t.due) : '—')]));
+    }
+    function viewRehber(b) {
+      if (!b.rehber) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
+      const tel = (n) => (n ? '<a href="tel:' + esc(String(n).replace(/[^\d+]/g, '')) + '">' + esc(n) + '</a>' : '—');
+      return '<p class="muted">Bu bilgiler tüm sakinlerle paylaşılır.</p>' + table([['Daire'], ['Sakin'], ['Telefon'], ['Ev sahibi'], ['Acil durum'], ['Plaka'], ['Meslek'], ['Giriş']], b.rehber.map((x) => [esc(x.no), esc(x.name || '—') + '<small class="rs-prev">' + esc(x.role) + '</small>', tel(x.phone), x.ownerName || x.ownerPhone ? esc(x.ownerName) + (x.ownerPhone ? '<br>' + tel(x.ownerPhone) : '') : '—', x.emergencyName || x.emergencyPhone ? esc(x.emergencyName) + (x.emergencyPhone ? '<br>' + tel(x.emergencyPhone) : '') : '—', esc(x.plate || '—'), esc(x.job || '—'), x.moveIn ? fmtD(x.moveIn) : '—']));
+    }
+    function viewOzet(b) {
+      if (!b.ozet) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
+      const ta = b.ozet.reduce((x, r) => x + r.aidat, 0), tk = b.ozet.reduce((x, r) => x + r.katki, 0);
+      return '<div class="rs-kpis"><div><small>Geciken aidat</small><b class="' + (ta ? 'warn' : '') + '">' + money(ta) + '</b></div><div><small>Kalan katkı payı</small><b class="' + (tk ? 'warn' : '') + '">' + money(tk) + '</b></div></div>' +
+        table([['Daire'], ['Sakin'], ['Aidat borcu', 1], ['Katkı payı kalan', 1]], b.ozet.map((r) => [esc(r.no), esc(r.name || '—'), r.aidatAy ? money(r.aidat) + '<small class="rs-prev">' + r.aidatAy + ' ay</small>' : '—', r.katki ? money(r.katki) : '—']));
+    }
+    function viewTalep() {
+      const l = sess.reqs || [], open = l.filter((q) => q.status === 'alindi' || q.status === 'islemde').length;
+      return '<div class="rs-bar"><span class="muted">Açık talep: ' + open + ' / 3</span><button type="button" class="btn primary sm" data-newreq>+ Yeni talep</button></div>' +
+        (l.length ? l.map((q) => {
+          const s = REQ[q.status] || REQ.alindi;
+          return '<div class="rs-item"><div class="rs-line"><span><span class="tag">' + esc(q.topic) + '</span><b>' + esc(q.title) + '</b></span>' + chip(s[1], s[0]) + '</div>' +
+            '<small class="rs-prev">' + esc(fmtT(q.at)) + (q.note ? ' · Yönetici notu: ' + esc(q.note) : '') + '</small></div>';
+        }).join('') : '<p class="muted">Henüz talep göndermediniz.</p>');
+    }
+    function viewHesap(s) {
+      return '<form id="rs-pw" class="rs-form"><h3>Hesabım</h3><p>Kullanıcı adı: <b>' + esc(s.user) + '</b></p><h3>Şifre değiştir</h3>' +
+        '<label class="f">Mevcut şifre<input type="password" name="o" autocomplete="current-password" required></label>' +
+        '<label class="f">Yeni şifre<input type="password" name="n1" autocomplete="new-password" minlength="6" required></label>' +
+        '<label class="f">Yeni şifre (tekrar)<input type="password" name="n2" autocomplete="new-password" minlength="6" required></label>' +
+        '<div class="actions"><button class="btn primary">Şifreyi değiştir</button></div></form>';
+    }
+    function panelClaim() {
+      const p = panel;
+      return '<form id="rs-claim" class="rs-form"><h3>Ödeme bildirimi</h3><p><b>' + esc(p.label) + '</b><br><small class="muted">Kalan borç: ' + money(p.max) + '</small></p>' +
+        '<label class="f">Tutar (₺)<input name="amount" inputmode="decimal" required value="' + esc(String(p.max).replace('.', ',')) + '"></label>' +
+        '<label class="f">Not (isteğe bağlı)<input name="note" maxlength="300" placeholder="Örn. elden verdim / havale yaptım"></label>' +
+        '<p class="muted">Yönetici onaylayınca ödeme kaydedilir. Onaya kadar borç düşmez.</p>' +
+        '<div class="actions"><button type="button" class="btn ghost" data-cancel>Vazgeç</button><button class="btn primary">Bildir</button></div></form>';
+    }
+    function panelReq() {
+      return '<form id="rs-req" class="rs-form"><h3>Yeni talep</h3><label class="f">Konu<select name="topic">' + TOPICS.map((t) => '<option>' + t + '</option>').join('') + '</select></label>' +
+        '<label class="f">Başlık<input name="title" required minlength="3" maxlength="100"></label>' +
+        '<label class="f">Açıklama<textarea name="text" rows="4" maxlength="1000"></textarea></label>' +
+        '<div class="actions"><button type="button" class="btn ghost" data-cancel>Vazgeç</button><button class="btn primary">Gönder</button></div></form>';
+    }
+
+    const shell = (inner) => { root.innerHTML = '<div class="rs"><div class="rs-top"><b>' + esc((sess && sess.block && sess.block.apt) || 'Apartman') + '</b>' + (sess ? '<span><button type="button" class="btn ghost sm" id="rs-ref">Yenile</button> <button type="button" class="btn ghost sm" id="rs-out">Çıkış</button></span>' : '') + '</div>' + inner + '</div>'; };
+    function drawLogin(err) {
+      url = resolveUrl();
+      shell('<form id="rs-login" class="rs-form rs-card"><h2>Sakin girişi</h2><p class="muted">Yöneticinizin verdiği kullanıcı adı ve şifreyle giriş yapın.</p>' +
+        '<label class="f">Kullanıcı adı<input name="u" autocomplete="username" autocapitalize="off" required></label><label class="f">Şifre<input type="password" name="p" autocomplete="current-password" required></label>' +
+        (err || !url ? '<p class="rs-err" role="alert">' + esc(err || ERR.nourl) + '</p>' : '') + '<div class="actions"><button class="btn primary">Giriş yap</button></div></form>');
+      const f = document.getElementById('rs-login');
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!url) return drawLogin(ERR.nourl);
+        const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Kontrol ediliyor…';
+        const u = norm(f.u.value), v = await verifier(u, f.p.value);
+        const r = await call(url, { action: 'login', u, v });
+        if (!r.ok || !r.block) return drawLogin(r.ok ? ERR.server : errText(r));
+        sess = { token: r.token, user: r.user, block: r.block, announce: r.announce, claims: r.claims || [], reqs: r.reqs || [], now: r.now };
+        tab = tabsOf(r.block)[0][0]; panel = null; flash = ''; draw();
+      });
+    }
+    function apply(r) {
+      if (r.block) sess.block = r.block;
+      sess.announce = r.announce || null; sess.claims = r.claims || sess.claims; sess.reqs = r.reqs || sess.reqs; sess.now = r.now || sess.now;
+      if (r.token) sess.token = r.token;
+    }
+    async function act(body, okMsg) {
+      if (busy) return null; busy = true;
+      const r = await call(url, Object.assign({ token: sess.token }, body));
+      busy = false;
+      if (!r.ok && r.error === 'session') { sess = null; drawLogin(ERR.session); return null; }
+      if (r.ok) { apply(r); flash = okMsg || ''; } else flash = '!' + errText(r);
+      return r;
+    }
+    function draw() {
+      const b = sess.block, tabs = tabsOf(b);
+      if (!tabs.some((t) => t[0] === tab)) tab = tabs[0][0];
+      let body;
+      if (panel && panel.type === 'claim') body = panelClaim();
+      else if (panel && panel.type === 'req') body = panelReq();
+      else body = tab === 'aidat' ? viewAidat(b) : tab === 'katki' ? viewKatki(b) : tab === 'isler' ? viewIsler(b) : tab === 'rehber' ? viewRehber(b) : tab === 'ozet' ? viewOzet(b) : tab === 'talep' ? viewTalep() : viewHesap(sess);
+      const an = sess.announce && sess.announce.text ? '<div class="rs-ann" role="note"><b>Duyuru</b> ' + esc(sess.announce.text) + (sess.announce.at ? ' <small>(' + esc(fmtD(String(sess.announce.at).slice(0, 10))) + ')</small>' : '') + '</div>' : '';
+      const fl = flash ? '<p class="' + (flash[0] === '!' ? 'rs-err' : 'rs-ok') + '" role="status">' + esc(flash[0] === '!' ? flash.slice(1) : flash) + '</p>' : '';
+      shell('<div class="rs-who"><b>' + esc(b.flat ? 'Daire ' + b.flat.no + (b.flat.name ? ' · ' + b.flat.name : '') : 'Kullanıcı') + '</b><small>Veriler ' + esc(fmtD((b.at || '').slice(0, 10))) + ' tarihli</small></div>' + an +
+        '<div class="tabsw" role="tablist">' + tabs.map((t) => '<button type="button" role="tab" data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>' + fl + '<div class="rs-body">' + body + '</div>');
+      document.getElementById('rs-out').onclick = () => { sess = null; panel = null; flash = ''; drawLogin(); };
+      document.getElementById('rs-ref').onclick = async () => { const r = await act({ action: 'data' }, 'Güncellendi.'); if (r) draw(); };
+      root.querySelectorAll('[data-tab]').forEach((el) => { el.onclick = () => { tab = el.dataset.tab; panel = null; flash = ''; draw(); }; });
+      root.querySelectorAll('[data-claim]').forEach((el) => { el.onclick = () => { panel = { type: 'claim', kind: el.dataset.claim, ref: el.dataset.ref, label: el.dataset.label, max: Number(el.dataset.max) }; flash = ''; draw(); }; });
+      root.querySelectorAll('[data-newreq]').forEach((el) => { el.onclick = () => { panel = { type: 'req' }; flash = ''; draw(); }; });
+      root.querySelectorAll('[data-cancel]').forEach((el) => { el.onclick = () => { panel = null; draw(); }; });
+      const fc = document.getElementById('rs-claim');
+      if (fc) fc.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const amount = APT.store.parseAmount(fc.amount.value);
+        if (!(amount > 0)) { flash = '!Tutarı yazın.'; return draw(); }
+        const r = await act({ action: 'claim', kind: panel.kind, ref: panel.ref, amount, note: fc.note.value }, 'Bildiriminiz yöneticiye iletildi. Onaylanınca ödeme kaydedilir.');
+        if (r) { if (r.ok) panel = null; draw(); }
+      });
+      const fr = document.getElementById('rs-req');
+      if (fr) fr.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await act({ action: 'req', topic: fr.topic.value, title: fr.title.value, text: fr.text.value }, 'Talebiniz alındı.');
+        if (r) { if (r.ok) panel = null; draw(); }
+      });
+      const fp = document.getElementById('rs-pw');
+      if (fp) fp.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (fp.n1.value !== fp.n2.value) { flash = '!Yeni şifreler aynı değil.'; return draw(); }
+        if (fp.n1.value.length < 6) { flash = '!Yeni şifre en az 6 karakter olmalı.'; return draw(); }
+        const r = await act({ action: 'chpw', v: await verifier(sess.user, fp.o.value), nv: await verifier(sess.user, fp.n1.value) }, 'Şifreniz değiştirildi.');
+        if (r) draw();
+      });
+    }
+    drawLogin();
+  }
+
+  const isResidentRoute = () => /^#\/sakin/.test(g.location.hash) || /[?&]sakin(=|&|$)/.test(g.location.search);
+  APT.sakin = { genPassword, blockFor, verifier, call, mount, isResidentRoute, norm, idFromUrl, urlFromId, TOPICS, REQ };
+})(typeof window !== 'undefined' ? window : globalThis);

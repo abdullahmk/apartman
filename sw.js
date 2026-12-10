@@ -1,6 +1,6 @@
 /* Çevrimdışı çalışma: uygulama dosyaları önbelleğe alınır */
-const CACHE = 'apt-v63';
-const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'store.js', 'drive.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'apt-v70';
+const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'store.js', 'sakin.js', 'drive.js', 'config.js', 'server/Code.gs', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -11,6 +11,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  if (/sakin\.json$/.test(new URL(req.url).pathname)) return; /* her zaman ağdan */
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) => {
       const net = fetch(req).then((res) => {

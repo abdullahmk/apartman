@@ -53,7 +53,7 @@
         u: 0, setupDone: false, apartmentName: '', monthlyDues: 1500, dueDay: 5,
         trackingStart: '', openingBalance: 0, reminderDay: 6, template: DEFAULT_TEMPLATE,
       },
-      flats: [], tx: [], sent: [], tasks: [],
+      flats: [], tx: [], sent: [], tasks: [], users: [], log: [],
       meta: { lastSync: 0, dirty: false, forceOverwrite: false },
     };
   }
@@ -67,6 +67,8 @@
       tx: Array.isArray(o.tx) ? o.tx : [],
       sent: Array.isArray(o.sent) ? o.sent : [],
       tasks: Array.isArray(o.tasks) ? o.tasks : [],
+      users: Array.isArray(o.users) ? o.users : [],
+      log: Array.isArray(o.log) ? o.log : [],
       meta: Object.assign(e.meta, o.meta || {}),
     };
   }
@@ -119,7 +121,7 @@
   function setMeta(p) { Object.assign(db.meta, p); persist(); }
 
   function serialize() {
-    return { v: 1, settings: db.settings, flats: db.flats, tx: db.tx, sent: db.sent, tasks: db.tasks };
+    return { v: 1, settings: db.settings, flats: db.flats, tx: db.tx, sent: db.sent, tasks: db.tasks, users: db.users, log: db.log };
   }
   function mergeList(a, b) {
     const map = new Map();
@@ -138,11 +140,13 @@
       tx: mergeList(l.tx, r.tx),
       sent: mergeList(l.sent, r.sent),
       tasks: mergeList(l.tasks, r.tasks),
+      users: mergeList(l.users, r.users),
+      log: mergeList(l.log, r.log),
     };
   }
   function replaceData(data, opts) {
     const n = normalize(data);
-    db = { v: 1, settings: n.settings, flats: n.flats, tx: n.tx, sent: n.sent, tasks: n.tasks, meta: db.meta };
+    db = { v: 1, settings: n.settings, flats: n.flats, tx: n.tx, sent: n.sent, tasks: n.tasks, users: n.users, log: n.log, meta: db.meta };
     if (opts && opts.dirty) db.meta.dirty = true;
     persist();
     notify();
@@ -217,6 +221,14 @@
     return t;
   }
   const removeTask = (id) => updateTask(id, { del: true });
+  /* kullanıcı hesapları (sakin görünümü) ve işlem günlüğü */
+  function addUser(x) { const o = Object.assign({ id: uid(), flatId: '', username: '', role: 'Sakin', perms: {}, pv: '', resName: '', u: nowMs() }, x); db.users.push(o); commit(); return o; }
+  function updateUser(id, p) { const t = db.users.find((y) => y.id === id); if (!t) return null; Object.assign(t, p, { u: stamp(t.u) }); commit(); return t; }
+  const removeUser = (id) => updateUser(id, { del: true });
+  const users = () => db.users.filter((y) => !y.del);
+  const userById = (id) => db.users.find((y) => y.id === id && !y.del);
+  function addLog(text) { db.log.push({ id: uid(), t: new Date().toISOString(), text, u: nowMs() }); if (db.log.length > 300) db.log = db.log.slice(-300); commit(); }
+  const logs = () => db.log.slice().sort((a, b) => (a.t < b.t ? 1 : -1));
   const tasks = () => db.tasks.filter((t) => !t.del);
   const taskById = (id) => db.tasks.find((t) => t.id === id && !t.del);
 
@@ -417,7 +429,7 @@
     money, parseAmount, DEFAULT_TEMPLATE,
     get, meta, setMeta, markSynced, onChange, serialize, merge, replaceData, backupLocal, normalize,
     residentFor, residentForDate, shareTasks, shareDate, shareFlats, sharePayments, sharePaid, shareState, shareSummary, shareDebts, updateSettings, setup, addFlat, updateFlat, removeFlat, flats, flatById,
-    addTx, updateTx, removeTx, txs, addTask, updateTask, removeTask, tasks, taskById,
+    addTx, updateTx, removeTx, txs, addTask, updateTask, removeTask, tasks, taskById, addUser, updateUser, removeUser, users, userById, addLog, logs,
     dueDate, isOverdue, paidSet, flatStart, flatLate, lateSplit, managerFlat, debtors, monthSummary, balance, lastMonths, yearMonths, categoryTotals,
     periodsLabel, contactOf, fillTemplate, normalizePhone, waUrl, sentKey, sentFor, logSent,
     exportData, importData,
