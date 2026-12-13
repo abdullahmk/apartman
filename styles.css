@@ -443,3 +443,70 @@ button.busy::before { content: ''; display: inline-block; flex: none; width: 13p
 
 .rs .tabsw{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.rs .tabsw::-webkit-scrollbar{display:none}.rs .tabsw button{flex:0 0 auto;white-space:nowrap}
 .rs-form + .rs-form{margin-top:12px}
+
+/* ===== sakin ekranı: yeni tasarım ===== */
+.rs.rs-in { padding-bottom: 104px; }
+.rs-top { align-items: flex-start; padding: 10px 2px 8px; }
+.rs-an { display: block; color: var(--muted); font-weight: 600; font-size: 14px; }
+.rs-h1 { margin: 2px 0 0; font-size: 30px; line-height: 1.15; font-weight: 800; color: var(--text); }
+.rs-ib { width: 48px; height: 48px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; padding: 0; }
+.rs-top.rs-lgn { flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 40px 0 22px; }
+.rs-top.rs-lgn b { font-size: 30px; font-weight: 800; margin-top: 12px; }
+.rs-top.rs-lgn > span:last-child { color: var(--muted); font-size: 17px; }
+.rs-logo { width: 76px; height: 76px; border-radius: 22px; background: var(--accent); color: var(--accent-text); display: flex; align-items: center; justify-content: center; }
+.rs #rs-login { border-radius: 24px; padding: 22px 18px; gap: 16px; }
+.rs #rs-login .f { font-size: 15px; font-weight: 600; }
+.rs #rs-login input:not([type=checkbox]) { height: 56px; font-size: 17px; border-radius: 14px; border-width: 2px; }
+.rs #rs-login input[type=checkbox] { width: 28px; height: 28px; flex: none; }
+.rs #rs-login .rs-rem { font-size: 16px; font-weight: 600; gap: 12px; }
+.rs #rs-login .rs-rem small { padding-left: 40px; font-weight: 400; font-size: 13px; }
+.rs .btn.lgb, .rs .rs-bar .btn, .rs .rs-act .btn { width: 100%; min-height: 54px; border-radius: 14px; font-size: 17px; font-weight: 700; }
+.rs .btn.lgb { min-height: 58px; }
+.rs-bar { flex-direction: column; align-items: stretch; }
+.rs-intro { text-align: center; font-size: 14px; margin: 18px 8px 0; }
+.rs-who { padding: 0 2px; }
+.rs-body { background: transparent; border: 0; padding: 0; margin-top: 10px; }
+.rs-pad { padding: 0 2px; }
+.rs-hero { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 20px; margin: 4px 0 18px; display: grid; gap: 6px; }
+.rs-hero small { color: var(--muted); font-size: 15px; font-weight: 600; }
+.rs-hero b { font-size: 44px; line-height: 1.1; font-weight: 800; letter-spacing: -.01em; } .rs-hero b.warn { color: var(--warn); } .rs-hero b.okc { color: var(--in); }
+.rs-hsub { color: var(--muted); font-size: 14px; font-weight: 600; margin-left: 10px; }
+.rs-h2 { margin: 0 2px 10px; font-size: 18px; font-weight: 700; }
+.rs-list { display: grid; gap: 12px; }
+.rc { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 16px; }
+.rc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.rc-t { display: block; font-size: 18px; font-weight: 700; }
+.rc-s { display: block; color: var(--muted); font-size: 14px; margin-top: 3px; }
+.rc-r { text-align: right; display: grid; gap: 6px; justify-items: end; } .rc-r b { font-size: 18px; }
+.rc-ch { color: var(--muted); flex: none; display: flex; }
+.rc-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.rc-row .rc-s { margin: 0 0 0 auto; }
+.rc-nums { justify-content: space-between; color: var(--muted); font-size: 14px; font-weight: 600; margin-top: 8px; }
+.rc-bar { height: 10px; border-radius: 6px; background: var(--surface2); overflow: hidden; margin-top: 12px; } .rc-bar i { display: block; height: 100%; background: var(--in); border-radius: 6px; }
+.rc .rs-job { font-size: 18px; font-weight: 700; flex: 1; text-align: left; min-height: 28px; }
+.rc .chip { font-size: 13px; font-weight: 700; padding: 4px 10px; }
+.rc .rs-act { margin-top: 14px; }
+.rs-seg { display: flex; gap: 2px; padding: 4px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); margin: 0 0 14px; }
+.rs-seg button { flex: 1; min-height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+.rs-seg button.on { background: var(--accent); color: var(--accent-text); font-weight: 700; }
+.rs-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center; gap: 2px; padding: 6px 6px calc(8px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
+.rs-nav button { flex: 1 1 0; max-width: 150px; min-height: 62px; border: 0; border-radius: 14px; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.rs-nav button.on { background: var(--surface2); color: var(--link); font-weight: 700; }
+.rs-back { display: inline-flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 14px 0 8px; margin: 0 0 10px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
+.rs-me { display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 16px; margin: 4px 0 14px; }
+.rs-me b { display: block; font-size: 19px; } .rs-me small { color: var(--muted); font-size: 14px; }
+.rs-av { width: 56px; height: 56px; border-radius: 50%; background: var(--surface2); color: var(--link); display: flex; align-items: center; justify-content: center; flex: none; }
+.rs-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rs-ri { width: 44px; height: 44px; border-radius: 12px; background: var(--surface2); color: var(--link); display: flex; align-items: center; justify-content: center; flex: none; }
+.rs-rt { flex: 1; display: grid; gap: 2px; } .rs-rt b { font-size: 17px; } .rs-rt small { color: var(--muted); font-size: 14px; }
+.rs-row > svg { color: var(--muted); flex: none; }
+.rs-outb { width: 100%; min-height: 54px; border-radius: 14px; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.rs-theme button.on { font-weight: 700; }
+.rs .rs-form { border-radius: 18px; }
+.rs-jobv { background: transparent; }
+.rs-jobv h3 { font-size: 24px; line-height: 1.25; margin: 14px 2px 8px; }
+.rs-jnote { font-size: 18px; line-height: 1.6; border-radius: 18px; padding: 18px; background: var(--surface); }
+.rs .rs-jobv > .btn.ghost.sm { min-height: 48px; padding: 0 16px; border-radius: 14px; font-size: 16px; font-weight: 700; }
+.rs .rs-act .btn.ghost { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+.kasa-stack{display:grid;gap:16px}.kasa-stack>section{min-width:0}

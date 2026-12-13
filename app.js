@@ -205,6 +205,7 @@
     const moves = S.txs().slice(0, 5);
     return pendBar() + head('Genel', esc(S.monthLabel(cur)) + ' · ' + S.flats().length + ' daire', '<button class="btn primary" data-act="tx-new">+ Yeni kayıt</button>') +
       '<section class="kpis">' + kp.map((k) => '<div class="kpi"><div class="k-l">' + k[0] + '</div><div class="k-v">' + k[1] + '</div><div class="k-s ' + k[3] + '">' + esc(k[2]) + '</div></div>').join('') + '</section>' +
+      annCard() +
       '<section class="cols"><div class="card grow2"><div class="card-h"><b>Gelir ve gider · son 6 ay</b><span class="legend"><i class="lg in"></i>Gelir<i class="lg out"></i>Gider</span></div>' +
       '<div class="bars">' + months.map((m) => '<div class="barcol"><div class="bar in" title="Gelir ' + money(m.gelir) + '" style="height:' + Math.max(m.gelir ? 2 : 0, Math.round(m.gelir / max * 100)) + '%"></div><div class="bar out" title="Gider ' + money(m.gider) + '" style="height:' + Math.max(m.gider ? 2 : 0, Math.round(m.gider / max * 100)) + '%"></div></div>').join('') + '</div>' +
       '<div class="barlabels">' + months.map((m) => '<div>' + S.monthShort(m.period) + '</div>').join('') + '</div></div>' +
@@ -385,7 +386,7 @@
     const months = Array.from(new Set(S.txs().map((t) => t.date.slice(0, 7)).concat([S.curYm()]))).sort().reverse();
     const allCats = Array.from(new Set(GELIR_CATS.concat(GIDER_CATS, S.txs().map((t) => t.category).filter(Boolean))));
     return head('Gelir – Gider', '', '<button class="btn ghost" data-act="kasa-csv">Excel\'e aktar</button>') +
-      '<div class="cols top"><section class="card formcard">' + txFormHtml({ type: 'gider' }, false) + '</section>' +
+      '<div class="kasa-stack"><section class="card formcard">' + txFormHtml({ type: 'gider' }, false) + '</section>' +
       '<section class="card grow2"><div class="toolbar"><input type="search" id="kasa-q" aria-label="Ara" placeholder="Açıklama, daire veya isim ara" value="' + esc(ui.kasaSearch) + '">' +
       kasaPeriodControls(months) +
       '<select aria-label="Tür" data-change="kasa-type">' + opts([['all', 'Tümü'], ['gelir', 'Gelir'], ['gider', 'Gider']], ui.kasaType) + '</select>' +
@@ -903,14 +904,14 @@
     const cfg = srvCfg(), L = srv.list;
     const hd = head('Bekleyenler', 'Sakinlerin ödeme bildirimleri ve talepleri', '<button class="btn ghost" data-act="srv-refresh">Yenile</button>');
     if (!cfg.on) return hd + '<section class="card"><p class="empty">Sunucu bağlı değil. Ayarlar → Kullanıcılar bölümünden sunucuyu kurun.</p></section>';
-    if (!L) return hd + annCard() + '<section class="card"><p class="empty">' + esc(srv.err || 'Yükleniyor…') + '</p></section>';
+    if (!L) return hd + '<section class="card"><p class="empty">' + esc(srv.err || 'Yükleniyor…') + '</p></section>';
     const cl = L.claims.slice().reverse(), rq = L.reqs.slice().reverse();
     const pend = cl.filter((c) => c.status === 'bekliyor'), open = rq.filter((q) => q.status === 'alindi' || q.status === 'islemde');
     const pr = pend.map((c) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(c.user, c.fid)) + ' · ' + esc(c.label) + '</b><small>' + money(c.amount) + ' · ' + esc(stampMs(c.at)) + (c.note ? ' · Not: ' + esc(c.note) : '') + '</small></span><span class="actions"><button type="button" class="btn primary" data-act="claim-ok" data-id="' + c.id + '">Onayla</button><button type="button" class="btn ghost danger" data-act="claim-red" data-id="' + c.id + '">Reddet</button></span></div>').join('');
     const rr = open.map((q) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(q.user, q.fid)) + ' · <span class="tag">' + esc(q.topic) + '</span> ' + esc(q.title) + '</b><small>' + esc(stampMs(q.at)) + ' · ' + esc(REQ_ST[q.status] || q.status) + (q.text ? ' · ' + esc(q.text) : '') + (q.note ? ' · Not: ' + esc(q.note) : '') + '</small></span><span class="actions"><button type="button" class="btn ghost" data-act="req-open" data-id="' + q.id + '">Yönet</button></span></div>').join('');
     const hist = cl.filter((c) => c.status !== 'bekliyor').slice(0, 6).map((c) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(c.user, c.fid)) + ' · ' + esc(c.label) + '</b><small>' + money(c.amount) + ' · ' + (c.status === 'onay' ? 'Onaylandı' : 'Reddedildi' + (c.reason ? ': ' + esc(c.reason) : '')) + ' · ' + esc(stampMs(c.decidedAt || c.at)) + '</small></span></div>').join('') +
       rq.filter((q) => q.status === 'cozuldu' || q.status === 'red').slice(0, 6).map((q) => '<div class="lrow static"><span class="who"><b>' + esc(userFlatLabel(q.user, q.fid)) + ' · ' + esc(q.title) + '</b><small>' + esc(REQ_ST[q.status]) + ' · ' + esc(stampMs(q.upd || q.at)) + '</small></span></div>').join('');
-    return hd + (srv.err ? '<p class="hint warn">' + esc(srv.err) + '</p>' : '') + annCard() +
+    return hd + (srv.err ? '<p class="hint warn">' + esc(srv.err) + '</p>' : '') +
       '<section class="card"><div class="card-h"><b>Ödeme bildirimleri (' + pend.length + ')</b></div>' + (pr || '<p class="empty">Onay bekleyen ödeme bildirimi yok.</p>') + '</section>' +
       '<section class="card"><div class="card-h"><b>Talepler (' + open.length + ')</b></div>' + (rr || '<p class="empty">Açık talep yok.</p>') + '</section>' +
       (hist ? '<section class="card"><div class="card-h"><b>Son işlemler</b></div>' + hist + '</section>' : '');
