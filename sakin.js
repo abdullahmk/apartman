@@ -103,7 +103,7 @@
     isler: '<path d="M14.5 6.5l3 3M4 20l1-4L16 5a2.1 2.1 0 013 3L8 19l-4 1z"/>',
     talep: '<path d="M4 5h16v11H9l-5 4z"/>',
     hesap: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
-    chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>', refresh: '<path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+    down: '<path d="M12 4v15M6 13l6 6 6-6"/>', up: '<path d="M12 20V5M6 11l6-6 6 6"/>', chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>', refresh: '<path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
     rehber: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4zM5 17a3 3 0 013-3h11"/>', ozet: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', out: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>', home: '<path d="M4 21V7l8-4 8 4v14M4 21h16M9 21v-5h6v5M9 10h2M13 10h2M9 13h2M13 13h2"/>',
   };
   const ico = (n, sz, sw) => '<svg width="' + (sz || 24) + '" height="' + (sz || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICO[n] + '</svg>';
@@ -150,6 +150,60 @@
   function table(head, rows) { return '<div class="rs-scroll"><table class="rs-t"><thead><tr>' + head.map((h) => '<th' + (h[1] ? ' class="r"' : '') + '>' + esc(h[0]) + '</th>').join('') + '</tr></thead><tbody>' + rows.map((r) => '<tr>' + r.map((c, i) => '<td' + (head[i] && head[i][1] ? ' class="r"' : '') + '>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'; }
 
   /* ana ekrana eklenince sakin giriş sayfası açılsın ve ad apartman adı olsun */
+  const HOWTO = {
+    chrome_a: ['Android · Chrome', ['Chrome’u açın', 'Üstteki adres çubuğuna şu adresi yazın:{URL}'], ['Sağ üstteki <b>üç noktaya</b> dokunun', 'Ekranın sağ üst köşesinde: <b>⋮</b>'], ['<b>“Ana ekrana ekle”</b> yazısına dokunun', 'Listeden bu yazıyı bulun.'], ['<b>“Yükle”</b> düğmesine dokunun', 'Bazı telefonlarda <b>“Ekle”</b> yazar.'], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
+    samsung: ['Android · Samsung İnternet', ['Samsung İnternet’i açın', 'Üstteki adres çubuğuna şu adresi yazın:{URL}'], ['Sağ alttaki <b>üç çizgiye</b> dokunun', 'Ekranın en altında, sağ köşede: <b>≡</b>'], ['<b>“Sayfa ekle”</b> (artı işareti) düğmesine dokunun', 'Bazı telefonlarda <b>“Geçerli sayfayı ekle”</b> yazar.'], ['<b>“Ana ekran”</b> yazısını seçin, sonra <b>“Ekle”</b> düğmesine dokunun', ''], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
+    firefox: ['Android · Firefox', ['Firefox’u açın', 'Üstteki adres çubuğuna şu adresi yazın:{URL}'], ['Sağ üstteki <b>üç noktaya</b> dokunun', 'Ekranın sağ üst köşesinde: <b>⋮</b>'], ['<b>“Ana ekrana ekle”</b> yazısına dokunun', 'Bazı telefonlarda <b>“Yükle”</b> yazar.'], ['<b>“Ekle”</b> düğmesine dokunun', 'Çıkan küçük pencerede.'], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
+    safari: ['iPhone · Safari', ['Safari’yi açın', 'Adres çubuğuna şu adresi yazın:{URL}'], ['Alttaki <b>Paylaş</b> düğmesine dokunun', 'Ortadaki, yukarı oklu kare simgesi: <b>⬆︎</b>. Görünmüyorsa sağ alttaki <b>⋯</b> düğmesine dokunup <b>Paylaş</b>’ı seçin.'], ['Parmağınızla yukarı kaydırın. <b>“Ana Ekrana Ekle”</b> yazısına dokunun', ''], ['Sağ üstteki <b>“Ekle”</b> yazısına dokunun', ''], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
+    chrome_i: ['iPhone · Chrome', ['Chrome’u açın', 'Üstteki adres çubuğuna şu adresi yazın:{URL}'], ['Adres çubuğunun sağındaki <b>Paylaş</b> simgesine dokunun', 'Yukarı oklu kare simgesi: <b>⬆︎</b>'], ['Parmağınızla yukarı kaydırın. <b>“Ana Ekrana Ekle”</b> yazısına dokunun', ''], ['Sağ üstteki <b>“Ekle”</b> yazısına dokunun', ''], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
+  };
+  const LAST = ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.'];
+  const OPEN = (n) => [n + ' uygulamasını açın', 'Üstteki adres çubuğuna şu adresi yazın:{URL}'];
+  const andr = (label, name, m1, m2, i1, i2, c1, c2) => [label, OPEN(name), [m1, m2], [i1, i2], [c1, c2], LAST];
+  const ios = (label, name, m1, m2) => [label, OPEN(name), [m1, m2], ['Parmağınızla yukarı kaydırın. <b>“Ana Ekrana Ekle”</b> yazısına dokunun', 'Bu seçenek hiç yoksa adresi <b>Safari</b>’de açıp aynı adımları orada yapın.'], ['Sağ üstteki <b>“Ekle”</b> yazısına dokunun', ''], LAST];
+  Object.assign(HOWTO, {
+    edge_a: andr('Android · Microsoft Edge', 'Edge', 'Alttaki <b>üç noktaya</b> dokunun', 'Ekranın en altında, ortada: <b>⋯</b>', '<b>“Telefona ekle”</b> veya <b>“Ana ekrana ekle”</b> yazısına dokunun', 'Listeyi aşağı kaydırmanız gerekebilir.', '<b>“Ekle”</b> veya <b>“Yükle”</b> düğmesine dokunun', 'Çıkan küçük pencerede.'),
+    opera_a: andr('Android · Opera', 'Opera', 'Menü düğmesine dokunun', 'Sağ üstte <b>⋮</b> veya sağ altta Opera simgesi.', '<b>“Ana ekrana ekle”</b> yazısına dokunun', 'Bazı sürümlerde önce <b>“Ekle”</b>, sonra <b>“Ana ekran”</b> seçilir.', '<b>“Ekle”</b> düğmesine dokunun', 'Çıkan küçük pencerede.'),
+    brave_a: andr('Android · Brave', 'Brave', 'Menü düğmesine dokunun', 'Sağ üstte veya sağ altta: <b>⋮</b>', '<b>“Ana ekrana ekle”</b> yazısına dokunun', 'Bazı sürümlerde <b>“Yükle”</b> yazar.', '<b>“Ekle”</b> veya <b>“Yükle”</b> düğmesine dokunun', 'Çıkan küçük pencerede.'),
+    other_a: andr('Android · Diğer tarayıcı', 'Tarayıcınızı', 'Tarayıcının menüsünü açın', 'Genellikle <b>⋮</b> veya <b>≡</b> simgesi; sağ üstte ya da sağ altta bulunur.', '<b>“Ana ekrana ekle”</b>, <b>“Yükle”</b> veya <b>“Sayfa ekle”</b> yazısını bulun', 'Hiçbiri yoksa adresi <b>Chrome</b>’da açıp o adımları izleyin.', 'Çıkan pencerede <b>“Ekle”</b> düğmesine dokunun', ''),
+    edge_i: ios('iPhone · Microsoft Edge', 'Edge', 'Alttaki <b>⋯</b> menüsüne, sonra <b>Paylaş</b>’a dokunun', 'Ekranın en altında, ortada.'),
+    firefox_i: ios('iPhone · Firefox', 'Firefox', 'Menüye dokunun, sonra <b>Paylaş</b>’ı seçin', 'Menü <b>⋯</b> veya <b>≡</b> simgesidir; sağ altta ya da sağ üsttedir.'),
+    opera_i: ios('iPhone · Opera', 'Opera', 'Menüye dokunun, sonra <b>Paylaş</b>’ı seçin', 'Menü sağ altta ya da sağ üsttedir.'),
+    brave_i: ios('iPhone · Brave', 'Brave', 'Alttaki <b>⋯</b> menüsüne, sonra <b>Paylaş</b>’a dokunun', 'Ekranın en altında, sağ köşede.'),
+    other_i: ios('iPhone · Diğer tarayıcı', 'Tarayıcınızı', '<b>Paylaş</b> simgesini bulun', 'Yukarı oklu kare simgesidir; adres çubuğunun yanında ya da menünün içindedir.'),
+  });
+  HOWTO.other_a[1][0] = HOWTO.other_i[1][0] = 'Tarayıcınızı açın';
+  /* telefon → tarayıcı listesi (seçim kutuları) */
+  const OSB = {
+    android: ['Android', [['chrome_a', 'Chrome'], ['samsung', 'Samsung İnternet'], ['firefox', 'Firefox'], ['edge_a', 'Microsoft Edge'], ['opera_a', 'Opera'], ['brave_a', 'Brave'], ['other_a', 'Diğer tarayıcı']]],
+    ios: ['iPhone', [['safari', 'Safari'], ['chrome_i', 'Chrome'], ['edge_i', 'Microsoft Edge'], ['firefox_i', 'Firefox'], ['opera_i', 'Opera'], ['brave_i', 'Brave'], ['other_i', 'Diğer tarayıcı']]],
+  };
+  const osOf = (k) => Object.keys(OSB).find((o) => OSB[o][1].some((x) => x[0] === k)) || '';
+  const _ua = () => String((g.navigator || {}).userAgent || '');
+  function detectOs() {
+    const ua = _ua();
+    return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (g.navigator.maxTouchPoints || 0) > 1) ? 'ios' : /Android/.test(ua) ? 'android' : '';
+  }
+  /* tarayıcıyı ve işletim sistemini kabaca tanır; emin değilse null (tüm talimatlar listelenir) */
+  function detectHowto() {
+    const ua = _ua(), os = detectOs();
+    if (os === 'ios') return /CriOS/.test(ua) ? 'chrome_i' : /EdgiOS/.test(ua) ? 'edge_i' : /FxiOS/.test(ua) ? 'firefox_i' : /OPiOS|OPT\//.test(ua) ? 'opera_i' : 'safari';
+    if (os === 'android') return /SamsungBrowser/.test(ua) ? 'samsung' : /EdgA/.test(ua) ? 'edge_a' : /OPR\/|OPT\//.test(ua) ? 'opera_a' : /Firefox/.test(ua) ? 'firefox' : /Chrome/.test(ua) ? 'chrome_a' : null;
+    return null;
+  }
+  const isStandalone = () => !!((g.navigator || {}).standalone || (g.matchMedia && g.matchMedia('(display-mode: standalone)').matches));
+  /* Android: tarayıcı "yüklenebilir" derse tek dokunuşla yükleme penceresi açılır (iPhone'da böyle bir yol yoktur) */
+  let instEv = null, refreshAdd = () => {};
+  if (g.addEventListener) {
+    g.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instEv = e; refreshAdd(); });
+    g.addEventListener('appinstalled', () => { instEv = null; refreshAdd(); });
+  }
+  async function installNow() {
+    const ev = instEv; if (!ev) return false;
+    instEv = null;
+    try { ev.prompt(); await ev.userChoice; } catch (e) { /* yoksay */ }
+    refreshAdd(); return true;
+  }
   function installMeta() {
     try {
       let cached = ''; try { cached = g.localStorage.getItem('apt.name') || ''; } catch (e) { /* yok */ }
@@ -280,6 +334,7 @@
       const who = us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no + (b.flat.name ? ' · ' + b.flat.name : '') : 'Kullanıcı';
       return '<div class="rs-me"><span class="rs-av">' + ico('user', 30) + '</span><div><b>' + esc(who) + '</b><small>Kullanıcı adı: ' + esc(s.user) + '</small></div></div><div class="rs-list">' +
         (p.rehber ? row('rehber', 'rehber', 'Daire rehberi', 'Komşular ve acil durum numaraları') : '') + (p.ozet ? row('ozet', 'ozet', 'Genel durum', 'Dairelerin borç özeti') : '') +
+        '<div id="rs-addrw">' + addRow() + '</div>' +
         '<div class="rs-form">' + themeSel() + '</div>' +
         '<form id="rs-pw" class="rs-form"><h3>Şifre değiştir</h3>' +
         '<label class="f">Mevcut şifre<input type="password" name="o" autocomplete="current-password" required></label>' +
@@ -327,13 +382,46 @@
         ? '<div class="rs-top"><div><small class="rs-an">' + esc(aptName()) + '</small><h1 class="rs-h1">' + esc(head || '') + '</h1></div><button type="button" class="rs-ib" id="rs-ref" aria-label="Yenile">' + ico('refresh', 22) + '</button></div>'
         : '<div class="rs-top rs-lgn"><span class="rs-logo">' + ico('home', 40, 1.8) + '</span><b>' + esc(aptName()) + '</b><span>Kullanıcı girişi</span></div>') + inner + '</div>';
     };
+    const howtoUrl = () => g.location.origin + g.location.pathname.replace(/index\.html$/, '') + '#/sakin';
+    function howtoBody(key) {
+      if (!key) return '<p class="muted rs-pad">Adımlar burada görünecek.</p>';
+      const d = HOWTO[key], ptr = key === 'safari' ? '<div class="rs-ptr bot" aria-hidden="true"><b>Paylaş düğmesi</b>' + ico('down', 26, 2.8) + '</div>' : /_i$|^safari$/.test(key) && key !== 'safari' ? '<div class="rs-ptr top" aria-hidden="true">' + ico('up', 26, 2.8) + '<b>Paylaş simgesi</b></div>' : '';
+      return '<ol class="rs-steps">' + d.slice(1).map((x, i) => '<li class="rs-step"><span class="rs-sn">' + (i + 1) + '</span><div><b>' + x[0] + '</b>' + (x[1] ? '<p>' + x[1].replace('{URL}', '<span class="rs-adr">' + esc(howtoUrl()) + '</span>') + '</p>' : '') + '</div></li>').join('') + '</ol>' + ptr;
+    }
+    const brOpts = (os, key) => '<option value="">' + 'Seçin…' + '</option>' + (os ? OSB[os][1].map((x) => '<option value="' + x[0] + '"' + (x[0] === key ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('') : '');
+    function drawHowto(key, fromLogin) {
+      const auto = detectHowto(); key = key || auto || '';
+      let os = osOf(key) || detectOs();
+      shell('<button type="button" class="rs-back" id="rs-hback">' + ico('back', 22, 2.4) + (fromLogin ? 'Girişe dön' : 'Geri') + '</button><h2 class="rs-h2">Telefonunuza uygulama gibi ekleyin</h2><p class="muted rs-pad">' + (key && key === auto ? 'Telefonunuz ve tarayıcınız otomatik seçildi. Yanlışsa aşağıdan değiştirin.' : 'Telefonunuzu ve tarayıcınızı seçin; adımlar altta görünecek.') + '</p>' +
+        '<div class="rs-hdd"><label class="f">Telefon<select id="hw-os"><option value="">Seçin…</option>' + Object.keys(OSB).map((o) => '<option value="' + o + '"' + (o === os ? ' selected' : '') + '>' + OSB[o][0] + '</option>').join('') + '</select></label>' +
+        '<label class="f">Tarayıcı<select id="hw-br"' + (os ? '' : ' disabled') + '>' + brOpts(os, key) + '</select></label></div><div id="hw-out">' + howtoBody(key) + '</div>', fromLogin ? undefined : 'Ana ekrana ekle');
+      const rf = document.getElementById('rs-ref'); if (rf) rf.style.display = 'none';
+      document.getElementById('rs-hback').onclick = () => (fromLogin ? drawLogin() : draw());
+      const so = document.getElementById('hw-os'), sb = document.getElementById('hw-br'), out = document.getElementById('hw-out');
+      so.onchange = () => { os = so.value; sb.innerHTML = brOpts(os, ''); sb.disabled = !os; out.innerHTML = howtoBody(''); };
+      sb.onchange = () => { out.innerHTML = howtoBody(sb.value); };
+    }
+    const addInner = () => (isStandalone() ? '' : instEv
+      ? '<button type="button" class="rs-addcard rs-inst" id="rs-inst">' + ico('home', 28, 1.8) + '<span><b>Uygulamayı yükle</b><small>Tek dokunuşla ana ekrana eklenir</small></span><em class="rs-instb">Yükle</em></button><button type="button" class="rs-lnk" id="rs-howto">Yükleme çalışmazsa adımları göster</button>'
+      : '<button type="button" class="rs-addcard" id="rs-howto">' + ico('home', 28, 1.8) + '<span><b>Telefonunuza uygulama gibi ekleyin</b><small>' + (detectHowto() ? esc(HOWTO[detectHowto()][0]) + ' için adımlar' : 'Adımları göster') + '</small></span>' + ico('chev', 22) + '</button>');
+    const addRow = () => (isStandalone() ? '' : '<button type="button" class="rs-row" id="rs-addrow"><span class="rs-ri">' + ico('home', 24) + '</span><span class="rs-rt"><b>Ana ekrana ekle</b><small>' + (instEv ? 'Tek dokunuşla yükleyin' : 'Telefonunuza uygulama gibi ekleyin') + '</small></span>' + ico('chev', 22) + '</button>');
+    function bindAdd() {
+      const i = document.getElementById('rs-inst'); if (i) i.onclick = () => installNow();
+      const h = document.getElementById('rs-howto'); if (h) h.onclick = () => drawHowto(null, true);
+      const r = document.getElementById('rs-addrow'); if (r) r.onclick = () => (instEv ? installNow() : drawHowto(null, false));
+    }
+    refreshAdd = () => {
+      const w = document.getElementById('rs-addw'); if (w) w.innerHTML = addInner();
+      const r = document.getElementById('rs-addrw'); if (r) r.innerHTML = addRow();
+      bindAdd();
+    };
     function drawLogin(err, keepU) {
       url = resolveUrl();
       shell('<form id="rs-login" class="rs-form rs-card">' +
         '<label class="f">Kullanıcı adı<input name="u" autocomplete="username" autocapitalize="off" required></label><label class="f">Şifre<input type="password" name="p" autocomplete="current-password" required></label>' +
         '<label class="rs-rem"><input type="checkbox" name="rem" checked> Beni hatırla <small>(bir sonraki açışta kullanıcı adı ve şifre sormaz)</small></label>' +
-        (err || !url ? '<p class="rs-err" role="alert">' + esc(err || ERR.nourl) + '</p>' : '') + '<div class="actions"><button class="btn primary lgb">Giriş yap</button></div></form><p class="rs-sub rs-intro">' + esc(INTRO) + '</p>');
-      const f = document.getElementById('rs-login');
+        (err || !url ? '<p class="rs-err" role="alert">' + esc(err || ERR.nourl) + '</p>' : '') + '<div class="actions"><button class="btn primary lgb">Giriş yap</button></div></form><div id="rs-addw">' + addInner() + '</div><p class="rs-sub rs-intro">' + esc(INTRO) + '</p>');
+      const f = document.getElementById('rs-login'); bindAdd();
       /* tarayıcı otomatik doldurma eski (yanlış) değeri geri getirmesin; yazarken eski içerik silinsin */
       [f.u, f.p].forEach((el) => el.addEventListener('focus', () => { try { el.select(); } catch (e) { /* yoksay */ } }));
       if (keepU) f.u.value = keepU;
@@ -395,7 +483,7 @@
       const sub = '<div class="rs-who"><b>' + esc(us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no + (b.flat.name ? ' · ' + b.flat.name : '') : 'Kullanıcı') + '</b><small>' + (us ? us.length + ' daire · ' : '') + 'Veriler ' + esc(fmtD((b.at || '').slice(0, 10))) + ' tarihli</small></div>';
       shell((tab === 'hesap' || panel ? '' : sub) + an + (sel ? '<div class="rs-selw">' + sel + '</div>' : '') + fl + '<div class="rs-body">' + body + '</div>' +
         '<nav class="rs-nav" aria-label="Bölümler">' + NAV.map((t) => '<button type="button" data-tab="' + t[0] + '" class="' + (actTab === t[0] ? 'on' : '') + '"' + (actTab === t[0] ? ' aria-current="page"' : '') + '>' + ico(t[0], 24, actTab === t[0] ? 2.3 : 2) + '<span>' + t[1] + '</span></button>').join('') + '</nav>', htitle);
-      bindTheme();
+      bindTheme(); bindAdd();
       root.querySelectorAll('[data-ifil]').forEach((el) => { el.onclick = () => { ifil = el.dataset.ifil; draw(); }; });
       const outB = document.getElementById('rs-out'); if (outB) outB.onclick = () => { remClear(); sess = null; panel = null; flash = ''; drawLogin(); };
       document.getElementById('rs-ref').onclick = async () => { const r = await act({ action: 'data' }, 'Güncellendi.'); if (r) draw(); };

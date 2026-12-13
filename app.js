@@ -88,6 +88,10 @@
   function head(title, sub, actions) {
     return '<header class="page-head"><div><h1>' + esc(title) + '</h1>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + '</div>' + (actions ? '<div class="head-actions no-print">' + actions + '</div>' : '') + '</header>';
   }
+  const IMG_PROPS = ['display', 'box-sizing', 'width', 'height', 'min-width', 'max-width', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+    'border-top-width', 'border-top-style', 'border-top-color', 'border-right-width', 'border-right-style', 'border-right-color', 'border-bottom-width', 'border-bottom-style', 'border-bottom-color', 'border-left-width', 'border-left-style', 'border-left-color',
+    'border-collapse', 'border-spacing', 'border-radius', 'background-color', 'color', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'text-decoration-line', 'text-transform', 'vertical-align', 'white-space', 'overflow-wrap', 'word-break',
+    'flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis', 'justify-content', 'align-items', 'align-self', 'gap', 'grid-template-columns', 'table-layout', 'opacity', 'position', 'top', 'left', 'overflow'];
   function saveReportImage() {
     const src = document.querySelector('.paper');
     if (!src || !currentCsv) return toast('Kaydedilecek rapor yok.');
@@ -97,7 +101,7 @@
     const inline = (a, b) => {
       const cs = getComputedStyle(a);
       let css = '';
-      for (let i = 0; i < cs.length; i++) css += cs[i] + ':' + cs.getPropertyValue(cs[i]) + ';';
+      for (let i = 0; i < IMG_PROPS.length; i++) { const v = cs.getPropertyValue(IMG_PROPS[i]); if (v) css += IMG_PROPS[i] + ':' + v + ';'; }
       b.setAttribute('style', css);
       for (let i = 0; i < a.children.length; i++) inline(a.children[i], b.children[i]);
     };
@@ -108,22 +112,24 @@
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + xml.replace(/^<([a-z]+)/, '<$1 xmlns="http://www.w3.org/1999/xhtml"') + '</foreignObject></svg>';
     const img = new Image();
     img.onload = () => {
-      const k = 2, c = document.createElement('canvas');
+      let k = 2;
+      while (k > 1 && (w * k > 8000 || h * k > 12000 || w * h * k * k > 60e6)) k -= 0.5;
+      const c = document.createElement('canvas');
       c.width = w * k; c.height = h * k;
       const g = c.getContext('2d');
       g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, c.width, c.height);
       g.scale(k, k); g.drawImage(img, 0, 0);
-      c.toBlob((blob) => {
+      try { c.toBlob((blob) => {
         if (!blob) return toast('Resim oluşturulamadı.');
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob); a.download = currentCsv.file + '.png';
         document.body.appendChild(a); a.click();
         setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
         toast('Resim kaydedildi.');
-      }, 'image/png');
+      }, 'image/png'); } catch (e) { toast('Resim oluşturulamadı. Bunun yerine PDF olarak kaydedin.'); }
     };
-    img.onerror = () => toast('Resim oluşturulamadı.');
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    img.onerror = () => { toast('Resim oluşturulamadı. Bunun yerine PDF olarak kaydedin.'); };
+    img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
   }
   function downloadFile(name, content, mime) {
     const blob = new Blob([content], { type: mime });
