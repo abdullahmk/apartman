@@ -9,7 +9,6 @@ var FILE_NAME = 'apartman-sunucu.json';
 var MAX_FAIL = 5;          // art arda yanlış şifre sayısı
 var LOCK_MIN = 15;         // kilit süresi (dakika)
 var TOKEN_DAYS = 30;       // oturum süresi
-var TOPICS = ['Arıza', 'Temizlik', 'Güvenlik', 'Diğer'];
 
 function doGet() {
   return ContentService.createTextOutput('Apartman sunucusu çalışıyor.');
@@ -290,18 +289,18 @@ function resident(a, b, st) {
   }
   if (a === 'req') {
     if (!canSend(st, n)) return { ok: false, error: 'perm' };
-    var topic = TOPICS.indexOf(b.topic) >= 0 ? b.topic : 'Diğer', title = clip(b.title, 100).trim(), text = clip(b.text, 1000).trim();
+    var title = clip(b.title, 100).trim(), text = clip(b.text, 1000).trim();
     if (title.length < 3) return { ok: false, error: 'title' };
     var open = 0;
     for (i = 0; i < st.reqs.length; i++) if (st.reqs[i].user === n && (st.reqs[i].status === 'alindi' || st.reqs[i].status === 'islemde')) open++;
     if (open >= 3) return { ok: false, error: 'limit' };
     var rfid = '', rfno = '', ru = st.users[n] || {}, rl = ru.flats || [];
     for (i = 0; i < rl.length; i++) if (rl[i].id === String(b.fid || '')) { rfid = rl[i].id; rfno = String(rl[i].no); }
-    var q = { id: newId(), user: n, fid: rfid, fno: rfno, topic: topic, title: title, text: text, at: Date.now(), status: 'alindi', note: '', taskId: '' };
+    var q = { id: newId(), user: n, fid: rfid, fno: rfno, title: title, text: text, at: Date.now(), status: 'alindi', note: '', taskId: '' };
     st.reqs.push(q);
     if (st.reqs.length > 600) st.reqs = st.reqs.slice(-600);
-    logAdd(st, 'Talep: ' + flatLabel(st, n, rfid) + ' · ' + topic + ' · ' + title);
-    notify(st, flatLabel(st, n, rfid) + ' · ' + topic + ': ' + title, flatLabel(st, n, rfid) + ' yeni talep gönderdi.\n\nKonu: ' + topic + '\nBaşlık: ' + title + (text ? '\n\n' + text : ''));
+    logAdd(st, 'Talep: ' + flatLabel(st, n, rfid) + ' · ' + title);
+    notify(st, flatLabel(st, n, rfid) + ': ' + title, flatLabel(st, n, rfid) + ' yeni talep gönderdi.\n\nBaşlık: ' + title + (text ? '\n\n' + text : ''));
     return payload(st, n);
   }
   return { ok: false, error: 'unknown' };

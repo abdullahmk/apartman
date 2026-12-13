@@ -114,7 +114,6 @@
   const PRIO = { high: 'Yüksek', normal: 'Normal', low: 'Düşük' };
   const REQ = { alindi: ['Alındı', 'warn'], islemde: ['İşlemde', ''], cozuldu: ['Çözüldü', 'ok'], red: ['Reddedildi', 'warn'] };
   const INTRO = 'Aidat, katkı payı ve apartman işlerinin durumunu buradan takip edebilir; ödeme bildirimi ve taleplerinizi iletebilirsiniz.';
-  const TOPICS = ['Arıza', 'Temizlik', 'Güvenlik', 'Diğer'];
   const ERR = {
     bad: 'Kullanıcı adı veya şifre hatalı.',
     locked: 'Çok sayıda hatalı deneme. 15 dakika sonra tekrar deneyin.',
@@ -313,7 +312,7 @@
       return '<div class="rs-bar"><span class="muted">Açık talep: ' + open + ' / 3</span><button type="button" class="btn primary" data-newreq>+ Yeni talep</button></div>' +
         (l.length ? l.map((q) => {
           const s = REQ[q.status] || REQ.alindi;
-          return '<div class="rs-item rc"><div class="rs-line"><span><span class="tag">' + esc(q.topic) + '</span>' + (unitsOf() && q.fno ? '<span class="tag">Daire ' + esc(q.fno) + '</span>' : '') + '<b>' + esc(q.title) + '</b></span>' + chip(s[1], s[0]) + '</div>' +
+          return '<div class="rs-item rc"><div class="rs-line"><span>' + (unitsOf() && q.fno ? '<span class="tag">Daire ' + esc(q.fno) + '</span>' : '') + '<b>' + esc(q.title) + '</b></span>' + chip(s[1], s[0]) + '</div>' +
             '<small class="rs-prev">' + esc(fmtT(q.at)) + (q.note ? ' · Yönetici notu: ' + esc(q.note) : '') + '</small></div>';
         }).join('') : '<p class="muted">Henüz talep göndermediniz.</p>');
     }
@@ -375,7 +374,7 @@
     }
     function panelReq() {
       const cu = curUnit();
-      return '<form id="rs-req" class="rs-form"><h3>Yeni talep</h3>' + (cu ? '<p class="muted">Daire ' + esc(cu.flat.no) + ' için gönderilir.</p>' : '') + '<label class="f">Konu<select name="topic">' + TOPICS.map((t) => '<option>' + t + '</option>').join('') + '</select></label>' +
+      return '<form id="rs-req" class="rs-form"><h3>Yeni talep</h3>' + (cu ? '<p class="muted">Daire ' + esc(cu.flat.no) + ' için gönderilir.</p>' : '') + '' +
         '<label class="f">Başlık<input name="title" required minlength="3" maxlength="100"></label>' +
         '<label class="f">Açıklama<textarea name="text" rows="4" maxlength="1000"></textarea></label>' +
         '<div class="actions"><button type="button" class="btn ghost" data-cancel>Vazgeç</button><button class="btn primary">Gönder</button></div></form>';
@@ -516,7 +515,7 @@
       const fr = document.getElementById('rs-req');
       if (fr) fr.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const r = await act({ action: 'req', fid: curFid(), topic: fr.topic.value, title: fr.title.value, text: fr.text.value }, 'Talebiniz alındı.');
+        const r = await act({ action: 'req', fid: curFid(), title: fr.title.value, text: fr.text.value }, 'Talebiniz alındı.');
         if (r) { if (r.ok) panel = null; draw(); }
       });
       const fp = document.getElementById('rs-pw');
@@ -545,5 +544,5 @@
   }
 
   const isResidentRoute = () => /^#\/sakin/.test(g.location.hash) || /[?&]sakin(=|&|$)/.test(g.location.search);
-  APT.sakin = { genPassword, blockFor, verifier, call, mount, isResidentRoute, norm, idFromUrl, urlFromId, TOPICS, REQ };
+  APT.sakin = { genPassword, blockFor, verifier, call, mount, isResidentRoute, norm, idFromUrl, urlFromId, REQ };
 })(typeof window !== 'undefined' ? window : globalThis);
