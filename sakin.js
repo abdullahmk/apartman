@@ -77,6 +77,8 @@
     };
     if (fls.length + owned.length > 1 || owned.length) b.units = fls.map((x) => Object.assign({ fid: x.id, flat: { no: x.no, name: x.name || x.ownerName || '' } }, unit(x, false))).concat(owned.map((x) => Object.assign({ fid: x.id, flat: { no: x.no, name: x.name || '' } }, unit(x, true))));
     else if (f) Object.assign(b, unit(f, false));
+    if ((st.iban || st.bankName) && (p.aidat || p.katki)) b.pay = { bank: st.bankName || '', name: st.ibanName || '', iban: st.iban || '' };
+    if (p.ozet) { const ms = S.monthSummary(cur); b.bu = { label: S.monthLabel(cur), gelir: ms.gelir, gider: ms.gider, kasa: S.balance(), paid: ms.paid, exp: ms.expected }; }
     if (p.isler) {
       b.isler = S.tasks().map((t) => ({ title: t.title, status: t.status || 'open', priority: t.priority || 'normal', due: t.due || '', doneAt: t.doneAt || '', note: t.note ? String(t.note).slice(0, 600) : '' }));
     }
@@ -258,19 +260,45 @@
       if (a.muaf) return '<p class="muted">Bu daire aidat takibi dışındadır.</p>';
       const cc = canClaim() && !b.ow;
       const rows0 = a.rows.filter((r) => !(r.state === 'due' && r.prev)), borc = rows0.reduce((x, r) => x + (r.state === 'due' ? Number(r.amount) || 0 : 0), 0), ayn = rows0.filter((r) => r.state === 'due').length;
-      return hero('Güncel aidat borcu', money(borc), borc, borc ? chip('warn', ayn + ' ay ödenmemiş') : chip('ok', 'Borç yok'), 'Ödenen aidat: ' + money(a.odenen)) + '<h2 class="rs-h2">Aylar</h2><div class="rs-list">' +
+      const ok = rows0.filter((r) => r.state === 'ok'), lastOk = ok[0];
+      const dueRows = rows0.filter((r) => r.state === 'due'), oldest = dueRows[dueRows.length - 1];
+      const heroH = borc
+        ? hero('Güncel durumunuz', money(borc) + ' borç', borc, chip('warn', ayn + ' ay ödenmemiş'), 'Ödenen aidat: ' + money(a.odenen))
+        : hero('Güncel durumunuz', 'Borcunuz yok', 0, chip('ok', 'Borç yok ✓'), (lastOk ? lastOk.label + ' aidatı ödendi · teşekkürler' : 'Ödenen aidat: ' + money(a.odenen)));
+      const hb = borc && cc && oldest && !claimOf('aidat', oldest.p).pending
+        ? '<button type="button" class="btn primary rs-hbtn" data-claim="aidat" data-ref="' + esc(oldest.p) + '" data-label="' + esc('Aidat · ' + oldest.label) + '" data-max="' + oldest.amount + '">Ödeme bildir</button>' : '';
+      const last3 = !borc && ok.length ? '<h2 class="rs-h2">Son ödemeler</h2><div class="rc rs-last">' + ok.slice().sort((x, y) => String(y.date).localeCompare(String(x.date))).slice(0, 3).map((r) => '<div class="rc-row"><span>' + esc(fmtD(r.date)) + ' · ' + esc(r.label) + '</span><b>' + money(r.amount) + '</b></div>').join('') + '</div>' : '';
+      return heroH + hb + yearGrid(rows0, b.at) + payCard(b) + last3 + '<h2 class="rs-h2">Aylar</h2><div class="rs-list">' +
         rows0.map((r) => {
           const act = cc && r.state === 'due' && !r.prev ? '<div class="rs-act">' + claimCell('aidat', r.p, 'Aidat · ' + r.label, r.amount) + '</div>' : '';
           const st = r.state === 'ok' ? chip('ok', 'Ödendi') : r.state === 'due' ? chip('warn', 'Borç') : chip('', 'Vadesi gelmedi');
           return '<div class="rc"><div class="rc-top"><div><b class="rc-t">' + esc(r.label) + '</b><span class="rc-s">' + (r.date ? 'Ödeme: ' + esc(fmtD(r.date)) : '') + '</span></div><div class="rc-r"><b>' + money(r.amount) + '</b>' + st + '</div></div>' + prevNote(r.prev) + act + '</div>';
         }).join('') + '</div>';
     }
+    const MS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    function yearGrid(rows, at) {
+      const cy = Number(String(at || '').slice(0, 4)) || new Date().getFullYear(), map = {};
+      rows.forEach((r) => { map[r.p] = r.state; });
+      const years = [cy, cy - 1].filter((y) => rows.some((r) => String(r.p).slice(0, 4) === String(y)));
+      if (!years.length) return '';
+      return years.map((y) => '<div class="rc rs-yg"><b class="rc-t">' + y + '</b><div class="mg" role="list">' + MS.map((m, i) => {
+        const st = map[y + '-' + String(i + 1).padStart(2, '0')];
+        return '<i role="listitem" class="' + (st === 'ok' ? 'o' : st === 'due' ? 'b' : st === 'fut' ? 'f' : 'n') + '" title="' + (st === 'ok' ? 'Ödendi' : st === 'due' ? 'Borç' : st === 'fut' ? 'Vadesi gelmedi' : 'Kayıt yok') + '">' + m + '</i>';
+      }).join('') + '</div></div>').join('') + '<div class="rs-lg"><span><i class="o"></i>Ödendi</span><span><i class="b"></i>Borç</span><span><i class="f"></i>Vadesi gelmedi</span></div>';
+    }
+    const fmtIban = (v) => String(v || '').replace(/\s+/g, '').replace(/(.{4})/g, '$1 ').trim();
+    function payCard(b) {
+      const p = b.pay; if (!p) return '';
+      return '<div class="rc rs-pay"><b class="rc-t">Ödeme bilgileri</b><span class="rc-s">Aidatı bu hesaba yatırın</span>' +
+        (p.bank ? '<div class="rg-kv"><span>Banka</span><b>' + esc(p.bank) + '</b></div>' : '') + (p.name ? '<div class="rg-kv"><span>Hesap sahibi</span><b>' + esc(p.name) + '</b></div>' : '') +
+        (p.iban ? '<div class="rs-iban"><code>' + esc(fmtIban(p.iban)) + '</code><button type="button" class="btn ghost sm" data-copy="' + esc(p.iban) + '">Kopyala</button></div>' : '') + '</div>';
+    }
     function viewKatki(b) {
       if (!b.katki) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
       if (!b.katki.length) return '<p class="muted">Katkı payı toplanan bir iş yok.</p>';
       const cc = canClaim();
       const tr = b.katki.reduce((x, k) => x + ((b.ow ? !!k.o : !k.o) && k.rest > 0 && (k.state === 'due' || k.prev) ? k.rest : 0), 0);
-      return (b.ow ? '<p class="muted rs-pad">Ev sahibi olarak görüntülüyorsunuz. Ödeme düğmesi yalnızca “ev sahibi öder” işaretli paylarda çıkar.</p>' : '') + hero('Kalan katkı payı', money(tr), tr, tr ? chip('warn', 'Ödeme bekleniyor') : chip('ok', 'Borç yok'), 'Ödenen: ' + money(b.katki.reduce((x, k) => x + k.paid, 0))) + '<h2 class="rs-h2">İşler</h2><div class="rs-list">' +
+      return payCard(b) + (b.ow ? '<p class="muted rs-pad">Ev sahibi olarak görüntülüyorsunuz. Ödeme düğmesi yalnızca “ev sahibi öder” işaretli paylarda çıkar.</p>' : '') + hero('Kalan katkı payı', money(tr), tr, tr ? chip('warn', 'Ödeme bekleniyor') : chip('ok', 'Borç yok'), 'Ödenen: ' + money(b.katki.reduce((x, k) => x + k.paid, 0))) + '<h2 class="rs-h2">İşler</h2><div class="rs-list">' +
         b.katki.map((k, ki) => {
           const act = cc && k.rest > 0 && !k.prev && (b.ow ? !!k.o : !k.o) ? '<div class="rs-act">' + claimCell('katki', k.id, 'Katkı payı · ' + k.title, k.rest) + '</div>' : '';
           const st = k.o && !b.ow ? chip('', 'Ev sahibinde') : k.state === 'ok' ? chip('ok', 'Ödendi') : k.state === 'part' ? chip('', 'Kısmi') : k.state === 'due' ? chip('warn', 'Kalan ' + money(k.rest)) : chip('', 'Vadesi gelmedi');
@@ -304,7 +332,8 @@
     function viewOzet(b) {
       if (!b.ozet) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
       const ta = b.ozet.reduce((x, r) => x + r.aidat, 0), tk = b.ozet.reduce((x, r) => x + r.katki, 0);
-      return backMore() + '<div class="rs-kpis"><div><small>Geciken aidat</small><b class="' + (ta ? 'warn' : '') + '">' + money(ta) + '</b></div><div><small>Kalan katkı payı</small><b class="' + (tk ? 'warn' : '') + '">' + money(tk) + '</b></div></div>' +
+      const bu = b.bu ? (() => { const pc = b.bu.exp ? Math.round(100 * b.bu.paid / b.bu.exp) : 0; return '<div class="rc rs-bu"><b class="rc-t">Bu ay apartmanda · ' + esc(b.bu.label) + '</b><div class="rs-kpis"><div><small>Gelir</small><b>' + money(b.bu.gelir) + '</b></div><div><small>Gider</small><b>' + money(b.bu.gider) + '</b></div><div><small>Kasa</small><b>' + money(b.bu.kasa) + '</b></div></div><div class="rc-bar" aria-hidden="true"><i style="width:' + pc + '%"></i></div><span class="rc-s">' + b.bu.paid + ' / ' + b.bu.exp + ' daire bu ay aidatını ödedi</span></div>'; })() : '';
+      return backMore() + bu + '<div class="rs-kpis"><div><small>Geciken aidat</small><b class="' + (ta ? 'warn' : '') + '">' + money(ta) + '</b></div><div><small>Kalan katkı payı</small><b class="' + (tk ? 'warn' : '') + '">' + money(tk) + '</b></div></div>' +
         table([['Daire'], ['Sakin'], ['Aidat borcu', 1], ['Katkı payı kalan', 1]], b.ozet.map((r) => [esc(r.no), esc(r.name || '—'), r.aidatAy ? money(r.aidat) + '<small class="rs-prev">' + r.aidatAy + ' ay</small>' : '—', r.katki ? money(r.katki) : '—']));
     }
     function viewTalep() {
@@ -471,6 +500,8 @@
       if (r.ok) { apply(r); flash = okMsg || ''; } else flash = '!' + errText(r);
       return r;
     }
+    const annId = (a) => String(a.id || a.text).slice(0, 60);
+    const annSeen = () => { try { const v = JSON.parse(lsGet('apt_ann_seen') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
     function draw() {
       const b0 = sess.block, tabs = tabsOf(b0), us = unitsOf(), cu = curUnit();
       if (cu) selFid = cu.fid;
@@ -481,7 +512,8 @@
       else if (panel && panel.type === 'req') body = panelReq();
       else if (panel && panel.type === 'job') body = panelJob();
       else body = tab === 'aidat' ? viewAidat(b) : tab === 'katki' ? viewKatki(b) : tab === 'isler' ? viewIsler(b) : tab === 'rehber' ? viewRehber(b) : tab === 'ozet' ? viewOzet(b) : tab === 'talep' ? viewTalep() : viewHesap(sess);
-      const an = (sess.announces || []).filter((a) => a && a.text).map((a) => '<div class="rs-ann" role="note"><b>Duyuru</b> ' + esc(a.text) + (a.at ? ' <small>(' + esc(fmtD(String(a.at).slice(0, 10))) + ')</small>' : '') + '</div>').join('');
+      const anl = (sess.announces || []).filter((a) => a && a.text), seen = annSeen();
+      const an = anl.map((a) => { const id = annId(a), nw = seen.indexOf(id) < 0; return '<div class="rs-ann' + (nw ? ' new' : '') + '" role="note"><b>Duyuru</b> ' + (nw ? '<span class="rs-newc">Yeni</span> ' : '') + esc(a.text) + (a.at ? ' <small>(' + esc(fmtD(String(a.at).slice(0, 10))) + ')</small>' : '') + (nw ? '<button type="button" class="rs-annok" data-annok="' + esc(id) + '">Okudum</button>' : '') + '</div>'; }).join('');
       const fl = flash ? '<p class="' + (flash[0] === '!' ? 'rs-err' : 'rs-ok') + '" role="status">' + esc(flash[0] === '!' ? flash.slice(1) : flash) + '</p>' : '';
       const showSel = us && us.length > 1 && ['aidat', 'katki', 'talep'].indexOf(tab) >= 0 && !panel, hasDebt = !!((b0.perms || {}).aidat || (b0.perms || {}).katki);
       const sel = showSel ? (hasDebt ? '<div class="dsum"><span>Toplam güncel borç (' + us.length + ' daire)</span><b class="' + (us.reduce((a, x) => a + unitDebt(x), 0) ? 'warn' : '') + '">' + money(us.reduce((a, x) => a + unitDebt(x), 0)) + '</b></div>' : '') +
@@ -495,6 +527,14 @@
       shell((panel ? '' : tab === 'hesap' ? subH : sub) + an + (sel ? '<div class="rs-selw">' + sel + '</div>' : '') + fl + '<div class="rs-body">' + body + '</div>' +
         '<nav class="rs-nav" aria-label="Bölümler">' + NAV.map((t) => '<button type="button" data-tab="' + t[0] + '" class="' + (actTab === t[0] ? 'on' : '') + '"' + (actTab === t[0] ? ' aria-current="page"' : '') + '>' + '<i class="rs-ni tn-' + t[0] + '">' + ico(t[0], 22, 2.2) + '</i><span>' + t[1] + '</span></button>').join('') + '</nav>', htitle);
       bindTheme(); bindAdd();
+      root.querySelectorAll('[data-annok]').forEach((el) => { el.onclick = () => { const l = annSeen(), ids = (sess.announces || []).map(annId); l.push(el.dataset.annok); lsSet('apt_ann_seen', JSON.stringify(l.filter((x, i, ar) => ar.indexOf(x) === i && ids.indexOf(x) >= 0))); draw(); }; });
+      root.querySelectorAll('[data-copy]').forEach((el) => { el.onclick = async () => {
+        const v = el.dataset.copy; let ok = false;
+        try { await g.navigator.clipboard.writeText(v); ok = true; } catch (e) {
+          try { const t = document.createElement('textarea'); t.value = v; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch (e2) { ok = false; }
+        }
+        el.textContent = ok ? 'Kopyalandı ✓' : 'Kopyalanamadı'; setTimeout(() => { el.textContent = 'Kopyala'; }, 1800);
+      }; });
       root.querySelectorAll('[data-ifil]').forEach((el) => { el.onclick = () => { ifil = el.dataset.ifil; draw(); }; });
       const outB = document.getElementById('rs-out'); if (outB) outB.onclick = () => { remClear(); sess = null; panel = null; flash = ''; drawLogin(); };
       document.getElementById('rs-ref').onclick = async () => { const r = await act({ action: 'data' }, 'Güncellendi.'); if (r) draw(); };

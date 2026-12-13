@@ -4,7 +4,7 @@
    Uygulama, aşağıdaki ADMIN_KEY değerini otomatik doldurur; elle değiştirmeyin. */
 
 var ADMIN_KEY = '__ADMIN_KEY__';
-var SERVER_VERSION = 6;
+var SERVER_VERSION = 7;
 var FILE_NAME = 'apartman-sunucu.json';
 var MAX_FAIL = 5;          // art arda yanlış şifre sayısı
 var LOCK_MIN = 15;         // kilit süresi (dakika)

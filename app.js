@@ -215,14 +215,45 @@
     $('#sidebar').innerHTML =
       '<div class="brand"><div class="logo">' + svg('M4 21V5l8-2v18M12 9h8v12M8 8h.01M8 12h.01M8 16h.01', 20) + '</div><div><div class="b1">Apartman Yönetimi</div><div class="b2">' + esc(name) + '</div></div></div>' +
       '<nav aria-label="Ana menü">' + navItems().map((n) => '<a class="nav-item' + (n[0] === r ? ' active' : '') + '" href="#/' + n[0] + '"' + (n[0] === r ? ' aria-current="page"' : '') + '>' + svg(ICON[n[0]], 18) + '<span>' + n[1] + '</span>' + (n[0] === 'bekleyenler' && pendingCount() ? '<b class="nbadge">' + pendingCount() + '</b>' : '') + '</a>').join('') + '</nav>' +
-      '<div class="side-foot">' + chip + '</div>';
-    $('#topbar').innerHTML = '<div class="tb-name">' + esc(name) + '</div>' + chip;
+      '<div class="side-foot"><button type="button" class="sync-chip sr-btn" data-act="search-open" aria-label="Ara">' + svg('M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-4.3-4.3', 16) + 'Ara <small>Ctrl K</small></button>' + chip + '</div>';
+    $('#topbar').innerHTML = '<div class="tb-name">' + esc(name) + '</div><button type="button" class="tb-sr" data-act="search-open" aria-label="Ara">' + svg('M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-4.3-4.3', 20) + '</button>' + chip;
     const moreActive = ['isler', 'bekleyenler', 'raporlar', 'ayarlar'].indexOf(r) >= 0, pc = pendingCount();
     $('#bottombar').innerHTML = BOTTOM.map((n) => '<a class="bb-item' + (n[0] === r ? ' active' : '') + '" href="#/' + n[0] + '">' + svg(ICON[n[0]], 22) + '<span>' + n[1] + '</span></a>').join('') +
       '<button class="bb-item' + (moreActive ? ' active' : '') + '" data-act="more">' + svg(ICON.more, 22) + '<span>Daha fazla</span>' + (pc ? '<b class="nbadge">' + pc + '</b>' : '') + '</button>';
   }
 
   /* ---------- Genel ---------- */
+  const backupAge = () => { const t = Number((S.get().settings || {}).lastBackup) || 0; return t ? Math.floor((Date.now() - t) / 86400000) : null; };
+  const backupText = () => { const d = backupAge(); return d === null ? 'Henüz yedek alınmadı' : d === 0 ? 'Son yedek: bugün' : 'Son yedek: ' + d + ' gün önce'; };
+  const backupChip = (always) => { const d = backupAge(); if (!always && d !== null && d <= 14) return ''; return '<span class="chip' + (d === null || d > 14 ? ' warn' : ' ok') + '">' + backupText() + '</span>'; };
+  function collectCard() {
+    const cur = S.curYm(), ms = S.monthSummary(cur), dues = Number((S.get().settings || {}).monthlyDues) || 0;
+    const pct = ms.expected ? Math.round(100 * ms.paid / ms.expected) : 0, wait = Math.max(0, ms.expected - ms.paid) * dues;
+    const bk = backupChip(false);
+    return '<section class="card collect"><div class="card-h"><b>' + esc(S.monthLabel(cur)) + ' tahsilatı</b>' + bk + '</div>' +
+      '<div class="cl-big">' + ms.paid + ' / ' + ms.expected + ' <small>daire ödedi</small></div>' +
+      '<div class="cl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="cl-sub">' + money(ms.gelir) + ' tahsil edildi' + (wait ? ' · ' + money(wait) + ' bekliyor' : ' · bekleyen yok') + '</div></section>';
+  }
+  /* genel arama */
+  function searchHtml(q) {
+    q = String(q || '').trim().toLocaleLowerCase('tr');
+    if (q.length < 2) return '<p class="hint">En az 2 harf yazın. Daire, kişi, kullanıcı adı, plaka veya işlem açıklaması aranır.</p>';
+    const has = (x) => String(x || '').toLocaleLowerCase('tr').indexOf(q) >= 0;
+    const fl = S.flats().filter((f) => [f.no, f.name, f.ownerName, f.phone, f.ownerPhone, f.plate, f.job, f.emergencyName].some(has)).slice(0, 6);
+    const us = S.users().filter((u) => has(u.username)).slice(0, 4);
+    const tx = S.txs().filter((t) => [t.description, t.category].some(has)).slice(0, 6);
+    const grp = (t, rows) => (rows.length ? '<h4 class="sr-h">' + t + '</h4>' + rows.join('') : '');
+    const out = grp('Daireler', fl.map((f) => '<button type="button" class="lrow" data-act="sr-flat" data-id="' + f.id + '"><span class="who"><b>Daire ' + esc(f.no) + (who(f) ? ' · ' + esc(who(f)) : '') + '</b><small>' + esc(f.name ? f.role : 'Ev boş') + (f.phone ? ' · ' + esc(f.phone) : '') + '</small></span><span class="tag">Daire</span></button>')) +
+      grp('Kullanıcılar', us.map((u) => { const fl2 = userFlats(u); return '<button type="button" class="lrow" data-act="sr-user" data-id="' + u.id + '"><span class="who"><b>@' + esc(u.username) + '</b><small>' + esc(u.role) + (fl2.length ? ' · Daire ' + fl2.map((x) => x.no).join(' + ') : '') + '</small></span><span class="tag">Kullanıcı</span></button>'; })) +
+      grp('İşlemler', tx.map((t) => '<button type="button" class="lrow" data-act="sr-tx" data-id="' + t.id + '"><span class="who"><b>' + esc(t.description || t.category) + '</b><small>' + esc(fmtDate(t.date)) + ' · ' + esc(t.category) + '</small></span><span class="amt ' + (t.type === 'gelir' ? 'in' : 'out') + '">' + (t.type === 'gelir' ? '+' : '−') + money(t.amount) + '</span></button>'));
+    return out || '<p class="empty">“' + esc(q) + '” için sonuç yok.</p>';
+  }
+  function openSearch() {
+    openModal('<h2>Ara</h2><div class="searchbox"><input type="search" id="gs-q" placeholder="Daire, isim, kullanıcı, plaka, işlem…" autocomplete="off"></div><div id="gs-res">' + searchHtml('') + '</div><div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Kapat</button></div>');
+    setTimeout(() => { const i = document.getElementById('gs-q'); if (i) i.focus(); }, 30);
+  }
+  const fmtIban = (v) => String(v || '').replace(/\s+/g, '').replace(/(.{4})/g, '$1 ').trim();
   function viewOzet() {
     const st = S.get().settings, cur = S.curYm(), ms = S.monthSummary(cur), deb = S.debtors();
     const debt = deb.reduce((a, d) => a + d.amount, 0);
@@ -238,7 +269,7 @@
     const moves = S.txs().slice(0, 5);
     return pendBar() + head('Genel', esc(S.monthLabel(cur)) + ' · ' + S.flats().length + ' daire', '<button class="btn primary" data-act="tx-new">+ Yeni kayıt</button>') +
       '<section class="kpis">' + kp.map((k) => '<div class="kpi"><div class="k-l">' + k[0] + '</div><div class="k-v">' + k[1] + '</div><div class="k-s ' + k[3] + '">' + esc(k[2]) + '</div></div>').join('') + '</section>' +
-      annCard() +
+      collectCard() + annCard() +
       '<section class="cols"><div class="card grow2"><div class="card-h"><b>Gelir ve gider · son 6 ay</b><span class="legend"><i class="lg in"></i>Gelir<i class="lg out"></i>Gider</span></div>' +
       '<div class="bars">' + months.map((m) => '<div class="barcol"><div class="bar in" title="Gelir ' + money(m.gelir) + '" style="height:' + Math.max(m.gelir ? 2 : 0, Math.round(m.gelir / max * 100)) + '%"></div><div class="bar out" title="Gider ' + money(m.gider) + '" style="height:' + Math.max(m.gider ? 2 : 0, Math.round(m.gider / max * 100)) + '%"></div></div>').join('') + '</div>' +
       '<div class="barlabels">' + months.map((m) => '<div>' + S.monthShort(m.period) + '</div>').join('') + '</div></div>' +
@@ -848,7 +879,7 @@
   const cfgSrvId = () => (window.APP_CONFIG || {}).SRV_ID || '';
   const residentUrl = () => { const id = APT.sakin.idFromUrl(srvCfg().url); return location.origin + location.pathname.replace(/[^/]*$/, '') + '#/sakin' + (id && id !== cfgSrvId() ? '/' + id : ''); };
   /* ---------- sunucu (sakin girişi, bildirimler, talepler) ---------- */
-  const SRV_VER = 6;
+  const SRV_VER = 7;
   const srv = { list: null, err: '', sig: '', timer: null, at: 0 };
   const srvCfg = () => { const s = S.get().settings; return { url: s.srvUrl || '', key: s.srvKey || '', on: !!(s.srvUrl && s.srvKey) }; };
   const srvCall = (action, extra) => { const c = srvCfg(); return APT.sakin.call(c.url, Object.assign({ action, key: c.key }, extra || {})); };
@@ -1040,19 +1071,24 @@
       '<div class="two"><label class="f">Aylık aidat (₺)<input name="monthlyDues" inputmode="decimal" value="' + esc(String(st.monthlyDues).replace('.', ',')) + '"></label><label class="f">Son ödeme günü<input type="number" name="dueDay" min="1" max="28" value="' + esc(st.dueDay) + '"></label></div>' +
       '<div class="two"><label class="f">Aidat takip başlangıcı<input type="month" name="trackingStart" value="' + esc(st.trackingStart) + '"></label><label class="f">Açılış kasa bakiyesi (₺)<input name="openingBalance" inputmode="decimal" value="' + esc(String(st.openingBalance).replace('.', ',')) + '"></label></div>' +
       '<div class="actions"><span class="spacer"></span><button class="btn primary">Kaydet</button></div></form></section>';
+    const pPay = '<section class="card"><div class="card-h"><b>Ödeme bilgileri</b></div><p class="hint">Sakinlerin aidat ekranında “Ödeme bilgileri” olarak görünür. Boş bırakırsanız sakinlere gösterilmez.</p><form data-form="payinfo">' +
+      '<label class="f">Banka adı<input name="bankName" value="' + esc(st.bankName || '') + '" autocomplete="off" placeholder="Örn. Ziraat Bankası"></label>' +
+      '<label class="f">Hesap sahibi<input name="ibanName" value="' + esc(st.ibanName || '') + '" autocomplete="off" placeholder="Örn. Deniz Apartmanı Yönetimi"></label>' +
+      '<label class="f">IBAN<input name="iban" value="' + esc(fmtIban(st.iban || '')) + '" autocomplete="off" autocapitalize="characters" placeholder="TR00 0000 0000 0000 0000 0000 00"></label>' +
+      '<div class="actions"><span class="spacer"></span><button class="btn primary">Kaydet</button></div></form></section>';
     const pRem = '<section class="card grow1"><div class="card-h"><b>Hatırlatma</b></div><form data-form="reminder"><div class="two"><label class="f">Her ayın şu günü<input type="number" name="reminderDay" min="1" max="28" value="' + esc(st.reminderDay) + '"></label><span></span></div>' +
       '<p class="hint">O günden sonra uygulamayı açtığınızda, borçlu varsa en üstte uyarı çıkar. Telefonunuza da alarm istiyorsanız takvim etkinliği ekleyin.</p>' +
       '<div class="actions"><button type="button" class="btn ghost" data-act="ics">Takvime ekle</button><span class="spacer"></span><button class="btn primary">Kaydet</button></div></form></section>';
     const pDev = '<section class="card grow1"><div class="card-h"><b>Yönetimi devret</b></div><p class="hint">Yönetici değişirse tüm kayıtlar tek bir devir dosyasına aktarılır. Yeni yönetici uygulamayı açıp dosyayı yükler, veriler kendi Google Drive hesabına geçer.</p>' +
       '<div class="actions"><button class="btn primary" data-act="export">Devir dosyası oluştur</button><label class="btn ghost filebtn">Devir dosyasından yükle<input type="file" accept=".json,application/json" data-change="import" hidden></label></div></section>';
-    const pBak = '<section class="card"><div class="card-h"><b>Yedek</b></div><p class="hint">Daireler, sakinler, sakin geçmişi, gelir-gider, aidat ödemeleri, işler ve ayarların tamamını tek dosya olarak indirir. Dosyayı saklayabilir ya da istatistik/inceleme için paylaşabilirsiniz.</p>' +
+    const pBak = '<section class="card"><div class="card-h"><b>Yedek</b>' + backupChip(true) + '</div><p class="hint">Daireler, sakinler, sakin geçmişi, gelir-gider, aidat ödemeleri, işler ve ayarların tamamını tek dosya olarak indirir. Dosyayı saklayabilir ya da istatistik/inceleme için paylaşabilirsiniz.</p>' +
       '<div class="actions"><button class="btn primary" data-act="backup-dl">Yedek indir</button><label class="btn ghost filebtn">Yedekten yükle<input type="file" accept=".json,application/json" data-change="import" hidden></label></div></section>';
     const pInst = '<section class="card"><div class="card-h"><b>Uygulamayı cihaza yükle</b></div>' + installCard() + '</section>';
     const pVer = '<section class="card"><div class="card-h"><b>Sürüm ' + APP_VERSION + '</b></div>' + CHANGELOG.map((c) => '<p class="hint"><b>' + esc(c[0]) + '</b> · ' + esc(c[1]) + '</p><ul class="chlog">' + c[2].map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>').join('') + '</section>';
     const body = tab === 'veri' ? '<div class="cols top">' + pDrive + '</div>' + srvCard() + '<div class="cols top">' + pBak + pDev + '</div>'
       : tab === 'kullanicilar' ? usersTab()
       : tab === 'uygulama' ? pVer + pInst
-      : pTema + pLock + '<div class="cols top">' + pApt + pRem + '</div>';
+      : pTema + pLock + '<div class="cols top">' + pApt + pRem + '</div>' + pPay;
     return head('Ayarlar') +
       '<div class="tabsw no-print" role="tablist">' + AY_TABS.map((t) => '<button type="button" role="tab" class="' + (tab === t[0] ? 'on' : '') + '" data-act="ayar-tab" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + body;
   }
@@ -1198,6 +1234,12 @@
       if (!(dues > 0)) return toast('Aidat tutarını yazın.');
       S.updateSettings({ apartmentName: String(fd.get('apartmentName')).trim(), monthlyDues: dues, dueDay: Math.max(1, Math.min(28, parseInt(fd.get('dueDay'), 10) || 5)), trackingStart: fd.get('trackingStart') || '', openingBalance: S.parseAmount(fd.get('openingBalance')) || 0 });
       render(); toast('Ayarlar kaydedildi');
+    },
+    payinfo(fd) {
+      const iban = String(fd.get('iban') || '').replace(/\s+/g, '').toUpperCase();
+      if (iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return toast('IBAN geçerli görünmüyor. TR ile başlayan 26 karakterlik numarayı yazın.');
+      S.updateSettings({ bankName: String(fd.get('bankName') || '').trim(), ibanName: String(fd.get('ibanName') || '').trim(), iban });
+      render(); toast('Ödeme bilgileri kaydedildi.'); srvSchedule();
     },
     reminder(fd) { S.updateSettings({ reminderDay: Math.max(1, Math.min(28, parseInt(fd.get('reminderDay'), 10) || 6)) }); render(); toast('Hatırlatma günü kaydedildi'); },
     histadd(fd, form) {
@@ -1376,8 +1418,8 @@
     'lock-change'() { APT.lock.dialog('change', () => { toast('Şifre değiştirildi.'); render(); }); },
     'lock-off'() { APT.lock.dialog('off', () => { toast('Kilit kapatıldı.'); render(); }); },
     ics() { downloadFile('aidat-hatirlatma.ics', icsText(), 'text/calendar'); toast('Takvim dosyası indirildi; açıp takvime ekleyin.'); },
-    'backup-dl'() { downloadFile('apartman-yedek-' + S.isoDate(S.clock.today()) + '.json', S.exportData(), 'application/json'); toast('Yedek dosyası indirildi.'); },
-    export() { downloadFile('apartman-devir-' + S.isoDate(S.clock.today()) + '.json', S.exportData(), 'application/json'); toast('Devir dosyası oluşturuldu.'); },
+    'backup-dl'() { S.updateSettings({ lastBackup: Date.now() }); downloadFile('apartman-yedek-' + S.isoDate(S.clock.today()) + '.json', S.exportData(), 'application/json'); toast('Yedek dosyası indirildi.'); },
+    export() { S.updateSettings({ lastBackup: Date.now() }); downloadFile('apartman-devir-' + S.isoDate(S.clock.today()) + '.json', S.exportData(), 'application/json'); toast('Devir dosyası oluşturuldu.'); },
     'flat-change'(el) { openModal(moveForm(S.flatById(el.dataset.id))); },
     'flat-info'(el) { const f = S.flatById(el.dataset.id); if (f) openModal(infoCard(f), { noFocus: true }); },
     'flat-open'(el) { openModal(flatForm(S.flatById(el.dataset.id))); },
@@ -1394,6 +1436,10 @@
       const u = S.userById(el.dataset.id); if (!u) return;
       el.parentNode.insertAdjacentHTML('beforeend', '<div class="umenu" role="menu"><button type="button" role="menuitem" data-act="user-edit" data-id="' + u.id + '">Düzenle</button><button type="button" role="menuitem" data-act="user-toggle" data-id="' + u.id + '">' + (isActive(u) ? 'Pasifleştir' : 'Etkinleştir') + '</button><button type="button" role="menuitem" data-act="user-reset" data-id="' + u.id + '">Şifre sıfırla</button></div>');
     },
+    'search-open'() { openSearch(); },
+    'sr-flat'(el) { const f = S.flatById(el.dataset.id); if (f) openModal(flatForm(f)); },
+    'sr-user'(el) { const u = S.userById(el.dataset.id); if (u) openModal(userForm(u)); },
+    'sr-tx'(el) { const t = S.txs().find((x) => x.id === el.dataset.id); if (t) openModal(txFormHtml(t, true)); },
     'user-edit'(el) { const u = S.userById(el.dataset.id); if (u) openModal(userForm(u)); },
     'user-del'(el) {
       const u = S.userById(el.dataset.id); if (!u) return;
@@ -1671,9 +1717,11 @@
     else if (t.id === 'borc-q') { ui.borcSearch = t.value; if (borcRows) $('#borc-body').innerHTML = borcRows(); }
     else if (t.id === 'aidat-q') { ui.aidatSearch = t.value; if (aidatRows) $('#aidat-body').innerHTML = aidatRows(); }
     else if (t.id === 'task-q') { ui.taskSearch = t.value; $('#task-list').innerHTML = taskListHtml(); }
+    else if (t.id === 'gs-q') { const r = document.getElementById('gs-res'); if (r) r.innerHTML = searchHtml(t.value); }
     else if (t.id === 'kasa-q') { ui.kasaSearch = t.value; $('#kasa-list').innerHTML = kasaListHtml(); }
   });
   document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k' && !residentMode && !(window.APT.lock && APT.lock.isLocked())) { e.preventDefault(); openSearch(); return; }
     if (e.key === 'Escape' && $('#modal-root').firstChild && !$('#modal-root').dataset.locked) closeModal();
   });
   window.addEventListener('hashchange', () => { if (APT.sakin.isResidentRoute() !== residentMode) { location.reload(); return; } if (residentMode) return; closeModal(); render(); window.scrollTo(0, 0); });
