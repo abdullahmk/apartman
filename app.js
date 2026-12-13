@@ -88,48 +88,75 @@
   function head(title, sub, actions) {
     return '<header class="page-head"><div><h1>' + esc(title) + '</h1>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + '</div>' + (actions ? '<div class="head-actions no-print">' + actions + '</div>' : '') + '</header>';
   }
-  const IMG_PROPS = ['display', 'box-sizing', 'width', 'height', 'min-width', 'max-width', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
-    'border-top-width', 'border-top-style', 'border-top-color', 'border-right-width', 'border-right-style', 'border-right-color', 'border-bottom-width', 'border-bottom-style', 'border-bottom-color', 'border-left-width', 'border-left-style', 'border-left-color',
-    'border-collapse', 'border-spacing', 'border-radius', 'background-color', 'color', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'text-decoration-line', 'text-transform', 'vertical-align', 'white-space', 'overflow-wrap', 'word-break',
-    'flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis', 'justify-content', 'align-items', 'align-self', 'gap', 'grid-template-columns', 'table-layout', 'opacity', 'position', 'top', 'left', 'overflow'];
+  /* Raporu doğrudan tuvale çizer (foreignObject kullanmaz: iPhone/Safari ve Edge'de de çalışır) */
+  function paintPaper(src, w, h, k) {
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const g = c.getContext('2d');
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, c.width, c.height);
+    g.scale(k, k);
+    const o = src.getBoundingClientRect(), clear = (v) => !v || v === 'transparent' || /^rgba\(.*,\s*0\)$/.test(v);
+    const rr = (x, y, ww, hh, r) => { g.beginPath(); if (r > 0 && g.roundRect) g.roundRect(x, y, ww, hh, Math.min(r, ww / 2, hh / 2)); else g.rect(x, y, ww, hh); };
+    const text = (node, cs) => {
+      const t = node.nodeValue; if (!t || !t.trim()) return;
+      const rg = document.createRange(), lines = [];
+      for (let i = 0; i < t.length; i++) {
+        rg.setStart(node, i); rg.setEnd(node, i + 1);
+        const rs = rg.getClientRects(); if (!rs.length) continue;
+        const r = rs[0]; if (r.width === 0 && t[i] !== ' ') continue;
+        let ln = lines[lines.length - 1];
+        if (!ln || Math.abs(r.top - ln.top) > 3) { ln = { top: r.top, h: r.height, x: r.left, s: '' }; lines.push(ln); }
+        ln.s += t[i];
+      }
+      g.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      g.fillStyle = cs.color; g.textBaseline = 'middle'; g.textAlign = 'left';
+      if ('letterSpacing' in g) g.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+      const up = cs.textTransform === 'uppercase';
+      lines.forEach((ln) => { const str = ln.s.replace(/\s+$/, ''); if (str) g.fillText(up ? str.toLocaleUpperCase('tr') : str, ln.x - o.left, ln.top - o.top + ln.h / 2 + 0.5); });
+    };
+    const walk = (el) => {
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return;
+      const r = el.getBoundingClientRect(), x = r.left - o.left, y = r.top - o.top;
+      if (r.width > 0 && r.height > 0) {
+        if (!clear(cs.backgroundColor)) { g.fillStyle = cs.backgroundColor; rr(x, y, r.width, r.height, parseFloat(cs.borderTopLeftRadius) || 0); g.fill(); }
+        [['Top', x, y, r.width, 0], ['Bottom', x, y + r.height, r.width, 1], ['Left', x, y, 0, r.height], ['Right', x + r.width, y, 1, r.height]].forEach((sd) => {
+          const bw = parseFloat(cs['border' + sd[0] + 'Width']) || 0;
+          if (!bw || cs['border' + sd[0] + 'Style'] === 'none' || clear(cs['border' + sd[0] + 'Color'])) return;
+          g.fillStyle = cs['border' + sd[0] + 'Color'];
+          if (sd[0] === 'Top') g.fillRect(x, y, r.width, bw);
+          else if (sd[0] === 'Bottom') g.fillRect(x, y + r.height - bw, r.width, bw);
+          else if (sd[0] === 'Left') g.fillRect(x, y, bw, r.height);
+          else g.fillRect(x + r.width - bw, y, bw, r.height);
+        });
+      }
+      for (let n = el.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType === 1) walk(n); else if (n.nodeType === 3) text(n, cs);
+      }
+    };
+    walk(src);
+    return c;
+  }
   function saveReportImage() {
     const src = document.querySelector('.paper');
     if (!src || !currentCsv) return toast('Kaydedilecek rapor yok.');
     const w = Math.ceil(src.getBoundingClientRect().width), h = Math.ceil(src.scrollHeight);
+    let k = 2;
+    while (k > 1 && (w * k > 8000 || h * k > 12000 || w * h * k * k > 60e6)) k -= 0.5;
+    let c;
     src.classList.add('paper-light');
-    const clone = src.cloneNode(true);
-    const inline = (a, b) => {
-      const cs = getComputedStyle(a);
-      let css = '';
-      for (let i = 0; i < IMG_PROPS.length; i++) { const v = cs.getPropertyValue(IMG_PROPS[i]); if (v) css += IMG_PROPS[i] + ':' + v + ';'; }
-      b.setAttribute('style', css);
-      for (let i = 0; i < a.children.length; i++) inline(a.children[i], b.children[i]);
-    };
-    inline(src, clone);
-    src.classList.remove('paper-light');
-    clone.style.margin = '0'; clone.style.width = w + 'px'; clone.style.height = h + 'px'; clone.style.border = '0'; clone.style.borderRadius = '0';
-    const xml = new XMLSerializer().serializeToString(clone);
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + xml.replace(/^<([a-z]+)/, '<$1 xmlns="http://www.w3.org/1999/xhtml"') + '</foreignObject></svg>';
-    const img = new Image();
-    img.onload = () => {
-      let k = 2;
-      while (k > 1 && (w * k > 8000 || h * k > 12000 || w * h * k * k > 60e6)) k -= 0.5;
-      const c = document.createElement('canvas');
-      c.width = w * k; c.height = h * k;
-      const g = c.getContext('2d');
-      g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, c.width, c.height);
-      g.scale(k, k); g.drawImage(img, 0, 0);
-      try { c.toBlob((blob) => {
-        if (!blob) return toast('Resim oluşturulamadı.');
+    try { c = paintPaper(src, w, h, k); } catch (e) { c = null; } finally { src.classList.remove('paper-light'); }
+    if (!c) return toast('Resim oluşturulamadı. Bunun yerine PDF olarak kaydedin.');
+    try {
+      c.toBlob((blob) => {
+        if (!blob) return toast('Resim oluşturulamadı. Bunun yerine PDF olarak kaydedin.');
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob); a.download = currentCsv.file + '.png';
         document.body.appendChild(a); a.click();
         setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
         toast('Resim kaydedildi.');
-      }, 'image/png'); } catch (e) { toast('Resim oluşturulamadı. Bunun yerine PDF olarak kaydedin.'); }
-    };
-    img.onerror = () => { toast('Resim oluşturulamadı. Bunun yerine PDF olarak kaydedin.'); };
-    img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+      }, 'image/png');
+    } catch (e) { toast('Resim oluşturulamadı. Bunun yerine PDF olarak kaydedin.'); }
   }
   function downloadFile(name, content, mime) {
     const blob = new Blob([content], { type: mime });
@@ -981,7 +1008,7 @@
     openModal('<h2>' + esc(title) + '</h2><dl class="infodl"><dt>Daire</dt><dd>' + esc(f ? f.no : '') + '</dd><dt>Kullanıcı adı</dt><dd><b>' + esc(u.username) + '</b></dd><dt>Şifre</dt><dd><b>' + esc(pw) + '</b></dd><dt>Adres</dt><dd>' + esc(residentUrl()) + '</dd></dl>' +
       '<p class="hint">Şifre bir daha gösterilmez, sakine iletin. Sunucuya birkaç saniye içinde kendiliğinden gönderilir; sakin girişten sonra şifresini kendisi değiştirebilir.</p><div class="actions"><span class="spacer"></span><button type="button" class="btn primary" data-act="modal-close">Tamam</button></div>');
   }
-  const AY_TABS = [['genel', 'Genel'], ['veri', 'Veri'], ['yonetim', 'Yönetim'], ['kullanicilar', 'Kullanıcılar'], ['uygulama', 'Uygulama']];
+  const AY_TABS = [['genel', 'Genel'], ['veri', 'Veri'], ['kullanicilar', 'Kullanıcılar'], ['uygulama', 'Uygulama']];
   const APP_VERSION = '1.0.0';
   const CHANGELOG = [
     ['1.0.0', '07.12.2026', [
@@ -1018,14 +1045,11 @@
       '<div class="actions"><button type="button" class="btn ghost" data-act="ics">Takvime ekle</button><span class="spacer"></span><button class="btn primary">Kaydet</button></div></form></section>';
     const pDev = '<section class="card grow1"><div class="card-h"><b>Yönetimi devret</b></div><p class="hint">Yönetici değişirse tüm kayıtlar tek bir devir dosyasına aktarılır. Yeni yönetici uygulamayı açıp dosyayı yükler, veriler kendi Google Drive hesabına geçer.</p>' +
       '<div class="actions"><button class="btn primary" data-act="export">Devir dosyası oluştur</button><label class="btn ghost filebtn">Devir dosyasından yükle<input type="file" accept=".json,application/json" data-change="import" hidden></label></div></section>';
-    const pKasa = '<section class="card"><div class="card-h"><b>Gelir – gider kayıtlarını değiştir</b></div><p class="hint">Excel\'den hazırlanan kayıt dosyası, mevcut tüm gelir-gider kayıtlarının yerine geçer. Daire ve sakin bilgilerine dokunulmaz. Eski kayıtlar silinmiş olarak işaretlenir ve yedeklenir.</p>' +
-      '<div class="actions"><label class="btn ghost filebtn">Kayıt dosyasından yükle<input type="file" accept=".json,application/json" data-change="import-kasa" hidden></label></div></section>';
     const pBak = '<section class="card"><div class="card-h"><b>Yedek</b></div><p class="hint">Daireler, sakinler, sakin geçmişi, gelir-gider, aidat ödemeleri, işler ve ayarların tamamını tek dosya olarak indirir. Dosyayı saklayabilir ya da istatistik/inceleme için paylaşabilirsiniz.</p>' +
-      '<div class="actions"><button class="btn primary" data-act="backup-dl">Yedek indir</button></div></section>';
+      '<div class="actions"><button class="btn primary" data-act="backup-dl">Yedek indir</button><label class="btn ghost filebtn">Yedekten yükle<input type="file" accept=".json,application/json" data-change="import" hidden></label></div></section>';
     const pInst = '<section class="card"><div class="card-h"><b>Uygulamayı cihaza yükle</b></div>' + installCard() + '</section>';
     const pVer = '<section class="card"><div class="card-h"><b>Sürüm ' + APP_VERSION + '</b></div>' + CHANGELOG.map((c) => '<p class="hint"><b>' + esc(c[0]) + '</b> · ' + esc(c[1]) + '</p><ul class="chlog">' + c[2].map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>').join('') + '</section>';
-    const body = tab === 'veri' ? '<div class="cols top">' + pDrive + pBak + '</div>' + srvCard()
-      : tab === 'yonetim' ? '<div class="cols top">' + pDev + pKasa + '</div>'
+    const body = tab === 'veri' ? '<div class="cols top">' + pDrive + '</div>' + srvCard() + '<div class="cols top">' + pBak + pDev + '</div>'
       : tab === 'kullanicilar' ? usersTab()
       : tab === 'uygulama' ? pVer + pInst
       : pTema + pLock + '<div class="cols top">' + pApt + pRem + '</div>';
@@ -1546,23 +1570,6 @@
     'rep-month'(el) { ui.repMonth = el.value; render(); },
     'rep-year'(el) { ui.repYear = el.value; render(); },
     'rep-flat'(el) { ui.repFlat = el.value; render(); },
-    'import-kasa'(el) {
-      const file = el.files && el.files[0];
-      if (!file) return;
-      const rd = new FileReader();
-      rd.onload = () => {
-        let n = 0;
-        try { n = JSON.parse(String(rd.result)).tx.length; } catch (e) { /* aşağıda hata verir */ }
-        const cur = S.txs().length;
-        if (!window.confirm('Şu an ' + cur + ' gelir-gider kaydı var. Bunların yerine dosyadaki ' + n + ' kayıt yazılacak. Daire ve sakin bilgileri korunur. Devam edilsin mi?')) { el.value = ''; return; }
-        const r = S.importKasa(String(rd.result));
-        el.value = '';
-        if (!r.ok) return toast(r.error);
-        render();
-        toast(r.added + ' kayıt yüklendi, ' + r.removed + ' eski kayıt kaldırıldı.');
-      };
-      rd.readAsText(file);
-    },
     import(el) {
       const file = el.files && el.files[0];
       if (!file) return;
