@@ -98,8 +98,9 @@
   const fmtD = (iso) => (iso ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' + iso.slice(0, 4) : '');
   const fmtT = (ms) => { if (!ms) return ''; const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear(); };
   const ICO = {
+    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', theme: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 000 16z" fill="currentColor"/>', install: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
     aidat: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>',
-    katki: '<path d="M12 3v18M17 7.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 3 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3"/>',
+    katki: '<path d="M9.5 4v11.5a4 4 0 004 4h2M5 11.5l13-3.5M5 15.5l13-3.5"/>',
     isler: '<path d="M14.5 6.5l3 3M4 20l1-4L16 5a2.1 2.1 0 013 3L8 19l-4 1z"/>',
     talep: '<path d="M4 5h16v11H9l-5 4z"/>',
     hesap: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
@@ -151,16 +152,15 @@
 
   /* ana ekrana eklenince sakin giriş sayfası açılsın ve ad apartman adı olsun */
   const HOWTO = {
-    chrome_a: ['Android · Chrome', ['Chrome’u açın', 'Üstteki adres çubuğuna şu adresi yazın:{URL}'], ['Sağ üstteki <b>üç noktaya</b> dokunun', 'Ekranın sağ üst köşesinde: <b>⋮</b>'], ['<b>“Ana ekrana ekle”</b> yazısına dokunun', 'Listeden bu yazıyı bulun.'], ['<b>“Yükle”</b> düğmesine dokunun', 'Bazı telefonlarda <b>“Ekle”</b> yazar.'], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
-    samsung: ['Android · Samsung İnternet', ['Samsung İnternet’i açın', 'Üstteki adres çubuğuna şu adresi yazın:{URL}'], ['Sağ alttaki <b>üç çizgiye</b> dokunun', 'Ekranın en altında, sağ köşede: <b>≡</b>'], ['<b>“Sayfa ekle”</b> (artı işareti) düğmesine dokunun', 'Bazı telefonlarda <b>“Geçerli sayfayı ekle”</b> yazar.'], ['<b>“Ana ekran”</b> yazısını seçin, sonra <b>“Ekle”</b> düğmesine dokunun', ''], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
-    firefox: ['Android · Firefox', ['Firefox’u açın', 'Üstteki adres çubuğuna şu adresi yazın:{URL}'], ['Sağ üstteki <b>üç noktaya</b> dokunun', 'Ekranın sağ üst köşesinde: <b>⋮</b>'], ['<b>“Ana ekrana ekle”</b> yazısına dokunun', 'Bazı telefonlarda <b>“Yükle”</b> yazar.'], ['<b>“Ekle”</b> düğmesine dokunun', 'Çıkan küçük pencerede.'], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
-    safari: ['iPhone · Safari', ['Safari’yi açın', 'Adres çubuğuna şu adresi yazın:{URL}'], ['Alttaki <b>Paylaş</b> düğmesine dokunun', 'Ortadaki, yukarı oklu kare simgesi: <b>⬆︎</b>. Görünmüyorsa sağ alttaki <b>⋯</b> düğmesine dokunup <b>Paylaş</b>’ı seçin.'], ['Parmağınızla yukarı kaydırın. <b>“Ana Ekrana Ekle”</b> yazısına dokunun', ''], ['Sağ üstteki <b>“Ekle”</b> yazısına dokunun', ''], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
-    chrome_i: ['iPhone · Chrome', ['Chrome’u açın', 'Üstteki adres çubuğuna şu adresi yazın:{URL}'], ['Adres çubuğunun sağındaki <b>Paylaş</b> simgesine dokunun', 'Yukarı oklu kare simgesi: <b>⬆︎</b>'], ['Parmağınızla yukarı kaydırın. <b>“Ana Ekrana Ekle”</b> yazısına dokunun', ''], ['Sağ üstteki <b>“Ekle”</b> yazısına dokunun', ''], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
+    chrome_a: ['Android · Chrome', ['Sağ üstteki <b>üç noktaya</b> dokunun', 'Ekranın sağ üst köşesinde: <b>⋮</b>'], ['<b>“Ana ekrana ekle”</b> yazısına dokunun', 'Listeden bu yazıyı bulun.'], ['<b>“Yükle”</b> düğmesine dokunun', 'Bazı telefonlarda <b>“Ekle”</b> yazar.'], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
+    samsung: ['Android · Samsung İnternet', ['Sağ alttaki <b>üç çizgiye</b> dokunun', 'Ekranın en altında, sağ köşede: <b>≡</b>'], ['<b>“Sayfa ekle”</b> (artı işareti) düğmesine dokunun', 'Bazı telefonlarda <b>“Geçerli sayfayı ekle”</b> yazar.'], ['<b>“Ana ekran”</b> yazısını seçin, sonra <b>“Ekle”</b> düğmesine dokunun', ''], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
+    firefox: ['Android · Firefox', ['Sağ üstteki <b>üç noktaya</b> dokunun', 'Ekranın sağ üst köşesinde: <b>⋮</b>'], ['<b>“Ana ekrana ekle”</b> yazısına dokunun', 'Bazı telefonlarda <b>“Yükle”</b> yazar.'], ['<b>“Ekle”</b> düğmesine dokunun', 'Çıkan küçük pencerede.'], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
+    safari: ['iPhone · Safari', ['Alttaki <b>Paylaş</b> düğmesine dokunun', 'Ortadaki, yukarı oklu kare simgesi: <b>⬆︎</b>. Görünmüyorsa sağ alttaki <b>⋯</b> düğmesine dokunup <b>Paylaş</b>’ı seçin.'], ['Parmağınızla yukarı kaydırın. <b>“Ana Ekrana Ekle”</b> yazısına dokunun', ''], ['Sağ üstteki <b>“Ekle”</b> yazısına dokunun', ''], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
+    chrome_i: ['iPhone · Chrome', ['Adres çubuğunun sağındaki <b>Paylaş</b> simgesine dokunun', 'Yukarı oklu kare simgesi: <b>⬆︎</b>'], ['Parmağınızla yukarı kaydırın. <b>“Ana Ekrana Ekle”</b> yazısına dokunun', ''], ['Sağ üstteki <b>“Ekle”</b> yazısına dokunun', ''], ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.']],
   };
   const LAST = ['Ana ekranda yeni simge çıktı', 'Telefonun ana ekranına bakın. Simge orada.'];
-  const OPEN = (n) => [n + ' uygulamasını açın', 'Üstteki adres çubuğuna şu adresi yazın:{URL}'];
-  const andr = (label, name, m1, m2, i1, i2, c1, c2) => [label, OPEN(name), [m1, m2], [i1, i2], [c1, c2], LAST];
-  const ios = (label, name, m1, m2) => [label, OPEN(name), [m1, m2], ['Parmağınızla yukarı kaydırın. <b>“Ana Ekrana Ekle”</b> yazısına dokunun', 'Bu seçenek hiç yoksa adresi <b>Safari</b>’de açıp aynı adımları orada yapın.'], ['Sağ üstteki <b>“Ekle”</b> yazısına dokunun', ''], LAST];
+  const andr = (label, name, m1, m2, i1, i2, c1, c2) => [label, [m1, m2], [i1, i2], [c1, c2], LAST];
+  const ios = (label, name, m1, m2) => [label, [m1, m2], ['Parmağınızla yukarı kaydırın. <b>“Ana Ekrana Ekle”</b> yazısına dokunun', 'Bu seçenek hiç yoksa adresi <b>Safari</b>’de açıp aynı adımları orada yapın.'], ['Sağ üstteki <b>“Ekle”</b> yazısına dokunun', ''], LAST];
   Object.assign(HOWTO, {
     edge_a: andr('Android · Microsoft Edge', 'Edge', 'Alttaki <b>üç noktaya</b> dokunun', 'Ekranın en altında, ortada: <b>⋯</b>', '<b>“Telefona ekle”</b> veya <b>“Ana ekrana ekle”</b> yazısına dokunun', 'Listeyi aşağı kaydırmanız gerekebilir.', '<b>“Ekle”</b> veya <b>“Yükle”</b> düğmesine dokunun', 'Çıkan küçük pencerede.'),
     opera_a: andr('Android · Opera', 'Opera', 'Menü düğmesine dokunun', 'Sağ üstte <b>⋮</b> veya sağ altta Opera simgesi.', '<b>“Ana ekrana ekle”</b> yazısına dokunun', 'Bazı sürümlerde önce <b>“Ekle”</b>, sonra <b>“Ana ekran”</b> seçilir.', '<b>“Ekle”</b> düğmesine dokunun', 'Çıkan küçük pencerede.'),
@@ -172,7 +172,6 @@
     brave_i: ios('iPhone · Brave', 'Brave', 'Alttaki <b>⋯</b> menüsüne, sonra <b>Paylaş</b>’a dokunun', 'Ekranın en altında, sağ köşede.'),
     other_i: ios('iPhone · Diğer tarayıcı', 'Tarayıcınızı', '<b>Paylaş</b> simgesini bulun', 'Yukarı oklu kare simgesidir; adres çubuğunun yanında ya da menünün içindedir.'),
   });
-  HOWTO.other_a[1][0] = HOWTO.other_i[1][0] = 'Tarayıcınızı açın';
   /* telefon → tarayıcı listesi (seçim kutuları) */
   const OSB = {
     android: ['Android', [['chrome_a', 'Chrome'], ['samsung', 'Samsung İnternet'], ['firefox', 'Firefox'], ['edge_a', 'Microsoft Edge'], ['opera_a', 'Opera'], ['brave_a', 'Brave'], ['other_a', 'Diğer tarayıcı']]],
@@ -295,8 +294,12 @@
     const backMore = () => '<button type="button" class="rs-back" data-tab="hesap">' + ico('back', 22, 2.4) + 'Daha fazla</button>';
     function viewRehber(b) {
       if (!b.rehber) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
-      const tel = (n) => (n ? '<a href="tel:' + esc(String(n).replace(/[^\d+]/g, '')) + '">' + esc(n) + '</a>' : '—');
-      return backMore() + '<p class="muted rs-pad">Bu bilgiler tüm sakinlerle paylaşılır.</p>' + table([['Daire'], ['Sakin'], ['Telefon'], ['Ev sahibi'], ['Acil durum'], ['Plaka'], ['Meslek'], ['Giriş']], b.rehber.map((x) => [esc(x.no), esc(x.name || '—') + '<small class="rs-prev">' + esc(x.role) + '</small>', tel(x.phone), x.ownerName || x.ownerPhone ? esc(x.ownerName) + (x.ownerPhone ? '<br>' + tel(x.ownerPhone) : '') : '—', x.emergencyName || x.emergencyPhone ? esc(x.emergencyName) + (x.emergencyPhone ? '<br>' + tel(x.emergencyPhone) : '') : '—', esc(x.plate || '—'), esc(x.job || '—'), x.moveIn ? fmtD(x.moveIn) : '—']));
+      const tel = (n) => '<a href="tel:' + esc(String(n).replace(/[^\d+]/g, '')) + '">' + esc(n) + '</a>';
+      const kv = (k, v) => (v ? '<div class="rg-kv"><span>' + k + '</span><b>' + v + '</b></div>' : '');
+      const person = (n, p) => (n || p ? (n ? esc(n) : '') + (p ? (n ? '<br>' : '') + tel(p) : '') : '');
+      return backMore() + '<p class="muted rs-pad">Bu bilgiler tüm sakinlerle paylaşılır.</p><div class="rs-list">' + b.rehber.map((x) => '<div class="rc rg"><div class="rg-top"><span class="rg-no">Daire ' + esc(x.no) + '</span>' + chip(x.name ? '' : 'warn', x.role || (x.name ? 'Sakin' : 'Ev boş')) + '</div>' +
+        '<div class="rg-name">' + esc(x.name || 'Ev boş') + '</div>' + (x.phone ? '<a class="rg-call" href="tel:' + esc(String(x.phone).replace(/[^\d+]/g, '')) + '">' + ico('phone', 20, 2) + esc(x.phone) + '</a>' : '') +
+        kv('Ev sahibi', person(x.ownerName, x.ownerPhone)) + kv('Acil durum kişisi', person(x.emergencyName, x.emergencyPhone)) + kv('Araç plakası', esc(x.plate || '')) + kv('Meslek', esc(x.job || '')) + kv('Giriş tarihi', x.moveIn ? esc(fmtD(x.moveIn)) : '') + '</div>').join('') + '</div>';
     }
     function viewOzet(b) {
       if (!b.ozet) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
@@ -327,21 +330,23 @@
       const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#0E1626' : '#13203A');
     }
     const themeSel = () => '<div class="rs-theme" role="group" aria-label="Görünüm"><small>Görünüm</small><div>' + THEMES.map((t) => '<button type="button" data-theme="' + t[0] + '" class="' + (getTheme() === t[0] ? 'on' : '') + '" aria-pressed="' + (getTheme() === t[0]) + '">' + t[1] + '</button>').join('') + '</div></div>';
+    const themeBtns = () => '<div class="rs-theme" role="group" aria-label="Görünüm"><div>' + THEMES.map((t) => '<button type="button" data-theme="' + t[0] + '" class="' + (getTheme() === t[0] ? 'on' : '') + '" aria-pressed="' + (getTheme() === t[0]) + '">' + t[1] + '</button>').join('') + '</div></div>';
     const bindTheme = () => root.querySelectorAll('[data-theme]').forEach((el) => { el.onclick = () => { applyTheme(el.dataset.theme); root.querySelectorAll('[data-theme]').forEach((x) => { const on = x.dataset.theme === el.dataset.theme; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); }); }; });
     function viewHesap(s) {
       const b = s.block, p = b.perms || {}, us = unitsOf();
-      const row = (t, ic, title, sub) => '<button type="button" class="rs-row" data-tab="' + t + '"><span class="rs-ri">' + ico(ic, 24) + '</span><span class="rs-rt"><b>' + title + '</b><small>' + sub + '</small></span>' + ico('chev', 22) + '</button>';
-      const who = us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no + (b.flat.name ? ' · ' + b.flat.name : '') : 'Kullanıcı';
-      return '<div class="rs-me"><span class="rs-av">' + ico('user', 30) + '</span><div><b>' + esc(who) + '</b><small>Kullanıcı adı: ' + esc(s.user) + '</small></div></div><div class="rs-list">' +
-        (p.rehber ? row('rehber', 'rehber', 'Daire rehberi', 'Komşular ve acil durum numaraları') : '') + (p.ozet ? row('ozet', 'ozet', 'Genel durum', 'Dairelerin borç özeti') : '') +
-        '<div id="rs-addrw">' + addRow() + '</div>' +
-        '<div class="rs-form">' + themeSel() + '</div>' +
-        '<form id="rs-pw" class="rs-form"><h3>Şifre değiştir</h3>' +
-        '<label class="f">Mevcut şifre<input type="password" name="o" autocomplete="current-password" required></label>' +
-        '<label class="f">Yeni şifre<input type="password" name="n1" autocomplete="new-password" minlength="6" required></label>' +
-        '<label class="f">Yeni şifre (tekrar)<input type="password" name="n2" autocomplete="new-password" minlength="6" required></label>' +
-        '<div class="actions"><button class="btn primary">Şifreyi değiştir</button></div></form>' +
-        '<button type="button" class="btn ghost rs-outb" id="rs-out">' + ico('out', 22) + 'Çıkış yap</button></div>';
+      const row = (t, ic, tone, title, sub) => '<button type="button" class="hg-row" data-tab="' + t + '"><span class="hg-ic t-' + tone + '">' + ico(ic, 22) + '</span><span class="hg-t"><b>' + title + '</b><small>' + sub + '</small></span>' + ico('chev', 20) + '</button>';
+      const who = us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no : 'Kullanıcı', nm = us ? '' : b.flat && b.flat.name ? b.flat.name : '';
+      const grp = (title, rows) => (rows.filter(Boolean).length ? '<section class="hg"><h4>' + title + '</h4><div class="hg-box">' + rows.filter(Boolean).join('') + '</div></section>' : '');
+      return '<div class="hg-me"><span class="rs-av">' + ico('user', 32) + '</span><div><b>' + esc(who) + '</b>' + (nm ? '<span>' + esc(nm) + '</span>' : '') + '<small>Kullanıcı adı: ' + esc(s.user) + '</small></div></div>' +
+        grp('Bilgi', [p.rehber ? row('rehber', 'rehber', 'blue', 'Daire rehberi', 'Komşular ve acil durum numaraları') : '', p.ozet ? row('ozet', 'ozet', 'teal', 'Genel durum', 'Dairelerin borç özeti') : '']) +
+        grp('Uygulama', ['<div id="rs-addrw">' + addRow() + '</div>', '<div class="hg-theme"><span class="hg-ic t-purple">' + ico('theme', 22) + '</span><div class="hg-t"><b>Görünüm</b>' + themeBtns() + '</div></div>']) +
+        grp('Hesap', ['<details class="hg-pw"><summary><span class="hg-ic t-amber">' + ico('lock', 22) + '</span><span class="hg-t"><b>Şifre değiştir</b><small>Kullanıcı şifrenizi güncelleyin</small></span>' + ico('chev', 20) + '</summary>' +
+          '<form id="rs-pw" class="hg-form">' +
+          '<label class="f">Mevcut şifre<input type="password" name="o" autocomplete="current-password" required></label>' +
+          '<label class="f">Yeni şifre<input type="password" name="n1" autocomplete="new-password" minlength="6" required></label>' +
+          '<label class="f">Yeni şifre (tekrar)<input type="password" name="n2" autocomplete="new-password" minlength="6" required></label>' +
+          '<div class="actions"><button class="btn primary">Şifreyi değiştir</button></div></form></details>']) +
+        '<button type="button" class="hg-out" id="rs-out">' + ico('out', 22) + 'Çıkış yap</button>';
     }
     function panelClaim() {
       const p = panel;
@@ -382,11 +387,10 @@
         ? '<div class="rs-top"><div><small class="rs-an">' + esc(aptName()) + '</small><h1 class="rs-h1">' + esc(head || '') + '</h1></div><button type="button" class="rs-ib" id="rs-ref" aria-label="Yenile">' + ico('refresh', 22) + '</button></div>'
         : '<div class="rs-top rs-lgn"><span class="rs-logo">' + ico('home', 40, 1.8) + '</span><b>' + esc(aptName()) + '</b><span>Kullanıcı girişi</span></div>') + inner + '</div>';
     };
-    const howtoUrl = () => g.location.origin + g.location.pathname.replace(/index\.html$/, '') + '#/sakin';
     function howtoBody(key) {
       if (!key) return '<p class="muted rs-pad">Adımlar burada görünecek.</p>';
-      const d = HOWTO[key], ptr = key === 'safari' ? '<div class="rs-ptr bot" aria-hidden="true"><b>Paylaş düğmesi</b>' + ico('down', 26, 2.8) + '</div>' : /_i$|^safari$/.test(key) && key !== 'safari' ? '<div class="rs-ptr top" aria-hidden="true">' + ico('up', 26, 2.8) + '<b>Paylaş simgesi</b></div>' : '';
-      return '<ol class="rs-steps">' + d.slice(1).map((x, i) => '<li class="rs-step"><span class="rs-sn">' + (i + 1) + '</span><div><b>' + x[0] + '</b>' + (x[1] ? '<p>' + x[1].replace('{URL}', '<span class="rs-adr">' + esc(howtoUrl()) + '</span>') + '</p>' : '') + '</div></li>').join('') + '</ol>' + ptr;
+      const d = HOWTO[key];
+      return '<ol class="rs-steps">' + d.slice(1).map((x, i) => '<li class="rs-step"><span class="rs-sn">' + (i + 1) + '</span><div><b>' + x[0] + '</b>' + (x[1] ? '<p>' + x[1] + '</p>' : '') + '</div></li>').join('') + '</ol>';
     }
     const brOpts = (os, key) => '<option value="">' + 'Seçin…' + '</option>' + (os ? OSB[os][1].map((x) => '<option value="' + x[0] + '"' + (x[0] === key ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('') : '');
     function drawHowto(key, fromLogin) {
@@ -404,7 +408,7 @@
     const addInner = () => (isStandalone() ? '' : instEv
       ? '<button type="button" class="rs-addcard rs-inst" id="rs-inst">' + ico('home', 28, 1.8) + '<span><b>Uygulamayı yükle</b><small>Tek dokunuşla ana ekrana eklenir</small></span><em class="rs-instb">Yükle</em></button><button type="button" class="rs-lnk" id="rs-howto">Yükleme çalışmazsa adımları göster</button>'
       : '<button type="button" class="rs-addcard" id="rs-howto">' + ico('home', 28, 1.8) + '<span><b>Telefonunuza uygulama gibi ekleyin</b><small>' + (detectHowto() ? esc(HOWTO[detectHowto()][0]) + ' için adımlar' : 'Adımları göster') + '</small></span>' + ico('chev', 22) + '</button>');
-    const addRow = () => (isStandalone() ? '' : '<button type="button" class="rs-row" id="rs-addrow"><span class="rs-ri">' + ico('home', 24) + '</span><span class="rs-rt"><b>Ana ekrana ekle</b><small>' + (instEv ? 'Tek dokunuşla yükleyin' : 'Telefonunuza uygulama gibi ekleyin') + '</small></span>' + ico('chev', 22) + '</button>');
+    const addRow = () => (isStandalone() ? '' : '<button type="button" class="hg-row" id="rs-addrow"><span class="hg-ic t-green">' + ico('install', 22) + '</span><span class="hg-t"><b>Ana ekrana ekle</b><small>' + (instEv ? 'Tek dokunuşla yükleyin' : 'Telefonunuza uygulama gibi ekleyin') + '</small></span>' + ico('chev', 20) + '</button>');
     function bindAdd() {
       const i = document.getElementById('rs-inst'); if (i) i.onclick = () => installNow();
       const h = document.getElementById('rs-howto'); if (h) h.onclick = () => drawHowto(null, true);
@@ -482,7 +486,7 @@
       const htitle = panel && panel.type === 'job' ? 'İş açıklaması' : panel && panel.type === 'claim' ? 'Ödeme bildirimi' : panel && panel.type === 'req' ? 'Yeni talep' : TITLE[tab] || '';
       const sub = '<div class="rs-who"><b>' + esc(us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no + (b.flat.name ? ' · ' + b.flat.name : '') : 'Kullanıcı') + '</b><small>' + (us ? us.length + ' daire · ' : '') + 'Veriler ' + esc(fmtD((b.at || '').slice(0, 10))) + ' tarihli</small></div>';
       shell((tab === 'hesap' || panel ? '' : sub) + an + (sel ? '<div class="rs-selw">' + sel + '</div>' : '') + fl + '<div class="rs-body">' + body + '</div>' +
-        '<nav class="rs-nav" aria-label="Bölümler">' + NAV.map((t) => '<button type="button" data-tab="' + t[0] + '" class="' + (actTab === t[0] ? 'on' : '') + '"' + (actTab === t[0] ? ' aria-current="page"' : '') + '>' + ico(t[0], 24, actTab === t[0] ? 2.3 : 2) + '<span>' + t[1] + '</span></button>').join('') + '</nav>', htitle);
+        '<nav class="rs-nav" aria-label="Bölümler">' + NAV.map((t) => '<button type="button" data-tab="' + t[0] + '" class="' + (actTab === t[0] ? 'on' : '') + '"' + (actTab === t[0] ? ' aria-current="page"' : '') + '>' + '<i class="rs-ni tn-' + t[0] + '">' + ico(t[0], 22, 2.2) + '</i><span>' + t[1] + '</span></button>').join('') + '</nav>', htitle);
       bindTheme(); bindAdd();
       root.querySelectorAll('[data-ifil]').forEach((el) => { el.onclick = () => { ifil = el.dataset.ifil; draw(); }; });
       const outB = document.getElementById('rs-out'); if (outB) outB.onclick = () => { remClear(); sess = null; panel = null; flash = ''; drawLogin(); };
