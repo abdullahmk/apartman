@@ -772,7 +772,7 @@
     return {
       file: 'sakin-listesi',
       csv: [['Daire', 'Sakin', 'Statü', 'Telefon', 'Plaka', 'Acil durum kişisi', 'Acil durum telefonu']].concat(fl.map((f) => [f.no, who(f), f.name ? f.role : 'Ev sahibi', whoPhone(f), f.plate, f.emergencyName, f.emergencyPhone])),
-      html: paperHead('Sakin ve Araç Listesi', S.monthLabel(cur)) + table([['Daire'], ['Sakin'], ['Statü'], ['Telefon'], ['Plaka'], ['Acil durum']], fl.map((f) => [esc(f.no), esc(who(f) || '—'), esc(f.name ? f.role : 'Ev sahibi'), esc(whoPhone(f)), esc(f.plate), esc((f.emergencyName || '') + (f.emergencyPhone ? ' · ' + f.emergencyPhone : ''))]), 'tight'),
+      html: paperHead('Sakin ve Araç Listesi', S.monthLabel(cur)) + table([['Daire'], ['Adı, Soyadı'], ['Statü'], ['Telefon'], ['Araç plakası'], ['Acil durum kişisi']], fl.map((f) => [esc(f.no), esc(who(f) || '—'), esc(f.name ? f.role : 'Ev sahibi'), esc(whoPhone(f)), esc(f.plate), esc((f.emergencyName || '') + (f.emergencyPhone ? ' · ' + f.emergencyPhone : ''))]), 'tight left'),
     };
   }
   function viewRaporlar() {
