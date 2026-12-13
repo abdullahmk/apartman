@@ -604,3 +604,17 @@ html.locked #app, html.locked #modal-root, html.locked #toast { display: none !i
 .lk-dlg { position: fixed; inset: 0; z-index: 9998; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .lk-card { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px; }
 .lk-card h2 { margin: 0 0 14px; font-size: 19px; } .lk-act { display: flex; gap: 10px; } .lk-act .lk-btn { flex: 1; }
+
+/* kullanıcı tablosu */
+.utw{overflow-x:auto;margin:6px -4px 0;-webkit-overflow-scrolling:touch}
+.utbl{width:100%;border-collapse:collapse;font-size:14px;min-width:640px}
+.utbl th{position:sticky;top:0;text-align:left;font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:9px 10px;border-bottom:1px solid var(--border2,var(--border));white-space:nowrap}
+.utbl td{padding:11px 10px;border-top:1px solid var(--border);vertical-align:middle}
+.utbl tbody tr:first-child td{border-top:0}
+.utbl tbody tr:hover{background:var(--surface2)}
+.utbl td small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.utbl .c-no{width:56px;white-space:nowrap}.utbl .c-no b{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 6px;border-radius:9px;background:var(--surface2);border:1px solid var(--border2,var(--border))}
+.utbl .c-nm{font-weight:600}.utbl .c-un{color:var(--muted);white-space:nowrap}
+.utbl .c-st .chip{margin:0 4px 2px 0}.utbl .c-ls{white-space:nowrap;font-size:13px}
+.utbl .c-mn{width:44px;text-align:right}
+.utbl tr.uoff td:not(.c-mn):not(.c-st){opacity:.55}

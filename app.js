@@ -866,7 +866,7 @@
   function srvSchedule() { if (!srvCfg().on) return; clearTimeout(srv.timer); srv.timer = setTimeout(() => { srvPush(false); }, 2500); }
   function softRender() {
     const r = route();
-    if (r !== 'bekleyenler' && !(r === 'ayarlar' && ui.ayarTab === 'kullanicilar') && r !== 'ozet') return;
+    if (r !== 'bekleyenler' && !(r === 'ayarlar' && (ui.ayarTab === 'kullanicilar' || ui.ayarTab === 'veri')) && r !== 'ozet') return;
     if ($('#modal-root').firstChild) return;
     const el = document.activeElement; if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
     render();
@@ -910,7 +910,7 @@
   }  function viewBekleyenler() {
     const cfg = srvCfg(), L = srv.list;
     const hd = head('Bekleyenler', 'Sakinlerin ödeme bildirimleri ve talepleri', '<button class="btn ghost" data-act="srv-refresh">Yenile</button>');
-    if (!cfg.on) return hd + '<section class="card"><p class="empty">Sunucu bağlı değil. Ayarlar → Kullanıcılar bölümünden sunucuyu kurun.</p></section>';
+    if (!cfg.on) return hd + '<section class="card"><p class="empty">Sunucu bağlı değil. Ayarlar → Veri bölümünden sunucuyu kurun.</p></section>';
     if (!L) return hd + '<section class="card"><p class="empty">' + esc(srv.err || 'Yükleniyor…') + '</p></section>';
     const cl = L.claims.slice().reverse(), rq = L.reqs.slice().reverse();
     const pend = cl.filter((c) => c.status === 'bekliyor'), open = rq.filter((q) => q.status === 'alindi' || q.status === 'islemde');
@@ -924,30 +924,42 @@
       (hist ? '<section class="card"><div class="card-h"><b>Son işlemler</b></div>' + hist + '</section>' : '');
   }
 
-  function usersTab() {
-    const us = S.users(), cfg = srvCfg(), L = srv.list, um = (L && L.users) || {};
-    const rows = us.map((u) => {
-      const fl = userFlats(u), f = fl[0], nm = fl.map((x) => who(x)).filter(Boolean).join(' / '), m = um[unorm(u.username)];
-      const warn = f && u.resName !== flatsSig(u) ? '<span class="chip warn">Sakin değişmiş · şifreyi sıfırlayın</span>' : '';
-      const pl = PERM_LABELS.filter((p) => (u.perms || {})[p[0]]).map((p) => p[1]).join(', ') || 'yetki yok';
-      let info = '';
-      if (cfg.on && L) info = !m ? '<span class="chip warn">Sunucuya henüz gönderilmedi</span>' : !m.hasPw ? '<span class="chip warn">Şifre atanmamış · şifreyi sıfırlayın</span>' : '<small>' + (m.lastLogin ? 'Son giriş: ' + esc(stampMs(m.lastLogin)) : 'Hiç girmedi') + (m.pwChanged ? ' · Şifreyi sakin değiştirdi (' + esc(stampMs(m.pwChanged)) + ')' : '') + '</small>';
-      const act = isActive(u);
-      return '<div class="lrow static' + (act ? '' : ' uoff') + '"><span class="who"><b><span class="sdot" title="' + (act ? 'Aktif' : 'Pasif') + '"></span>' + esc('Daire ' + (fl.length ? fl.map((x) => x.no).join(' + ') : '?') + ' · ' + (nm || 'boş')) + (ownedBy(u).length ? ' <span class="chip" style="margin-left:6px">Ev sahibi: ' + ownedBy(u).map((x) => x.no).join(', ') + '</span>' : '') + '</b><small>@' + esc(u.username) + ' · ' + esc(u.role) + '</small>' + (act ? info : '<small class="warn">Giriş yapamaz' + (u.pasifAt ? ' · pasifleştirilme: ' + esc(fmtDate(u.pasifAt)) : '') + '</small>') + warn + '</span><span class="actions umw"><button type="button" class="umore" data-act="user-menu" data-id="' + u.id + '" aria-label="İşlemler" aria-haspopup="menu">⋯</button></span></div>';
-    }).join('');
-    const all = S.logs().map((l) => ({ t: l.t, text: l.text })).concat(((L && L.log) || []).map((l) => ({ t: l.t, text: l.text }))).sort((x, y) => (x.t < y.t ? 1 : -1));
-    ui.logAllList = all;
-    const logs = all.slice(0, 5).map((l) => '<div class="lrow static"><span class="who"><b>' + esc(l.text) + '</b><small>' + esc(stampIso(l.t)) + '</small></span></div>').join('');
+  function srvCard() {
+    const cfg = srvCfg(), L = srv.list;
     const stChip = !cfg.on ? '<span class="chip">Kurulmadı</span>' : srv.err ? '<span class="chip warn">' + esc(srv.err) + '</span>' : L ? (L.ver < SRV_VER ? '<span class="chip warn">Betik güncel değil</span>' : '<span class="chip ok">Bağlı</span>') : '<span class="chip">Kontrol ediliyor…</span>';
-    const sv = '<section class="card grow1"><div class="card-h"><b>Sunucu</b>' + stChip + '</div>' +
+    return '<section class="card"><div class="card-h"><b>Sunucu</b>' + stChip + '</div>' +
       (cfg.on ? '<p class="hint">Veriler değiştikçe sunucuya kendiliğinden gönderilir.' + (srv.at ? ' Son kontrol: ' + esc(stampMs(srv.at)) + '.' : '') + '</p>' + (L && L.ver < SRV_VER ? '<p class="hint warn">Sunucu betiğinin yeni sürümü var: “Sunucu ayarları”ndan kodu yeniden kopyalayıp betiğe yapıştırın ve yeni sürüm olarak dağıtın.</p>' : '')
         : '<p class="hint">Sakin girişi, şifre değiştirme, ödeme bildirimi ve talepler için ücretsiz bir Google Apps Script sunucusu gerekir. Kurulum yaklaşık 5 dakika sürer ve yalnızca bir kez yapılır.</p>') +
       '<div class="actions"><button type="button" class="btn primary" data-act="srv-setup">' + (cfg.on ? 'Sunucu ayarları' : 'Sunucuyu kur') + '</button>' + (cfg.on ? '<button type="button" class="btn ghost" data-act="srv-sync">Şimdi eşitle</button>' : '') + '</div></section>';
+  }
+  function usersTab() {
+    const us = S.users(), cfg = srvCfg(), L = srv.list, um = (L && L.users) || {};
+    const nk = (x) => { const n = parseFloat(String(x).replace(',', '.')); return isNaN(n) ? Infinity : n; };
+    const unitsOf = (u) => userFlats(u).map((f) => ({ f, nm: who(f) || '', own: false })).concat(ownedBy(u).map((f) => ({ f, nm: f.ownerName || '', own: true })));
+    const rank = (u) => { const un = unitsOf(u); return un.length ? Math.min.apply(null, un.map((x) => nk(x.f.no))) : Infinity; };
+    const sorted = us.map((u) => ({ u, k: rank(u), o: unitsOf(u).some((x) => x.own) ? 1 : 0 })).sort((x, y) => (x.k - y.k) || (x.o - y.o) || String(x.u.username).localeCompare(String(y.u.username), 'tr')).map((x) => x.u);
+    const rows = sorted.map((u) => {
+      const un = unitsOf(u), fl = userFlats(u), m = um[unorm(u.username)];
+      const noTxt = un.length ? un.map((x) => x.f.no).join(' + ') : '?';
+      const nmTxt = un.map((x) => x.nm).filter((n, i, arr) => n && arr.indexOf(n) === i).join(' / ');
+      const tag = '', sf = un.map((x) => (x.own ? 'Ev sahibi' : (x.f.role === 'Kiracı' ? 'Kiracı' : 'Ev sahibi'))).filter((n, i, arr) => arr.indexOf(n) === i).join(' / ') || '—';
+      const warn = fl.length && u.resName !== flatsSig(u) ? '<span class="chip warn">Sakin değişmiş · şifreyi sıfırlayın</span>' : '';
+      const act = isActive(u);
+      let st = '';
+      if (!act) st = '<span class="chip">Pasif</span>' + (u.pasifAt ? '<small>' + esc(fmtDate(u.pasifAt)) + '</small>' : '');
+      else if (cfg.on && L) st = !m ? '<span class="chip warn">Sunucuya gönderilmedi</span>' : !m.hasPw ? '<span class="chip warn">Şifre atanmamış</span>' : '<span class="chip ok">Aktif</span>';
+      else st = '<span class="chip ok">Aktif</span>';
+      const last = act && m && m.hasPw ? (m.lastLogin ? esc(stampMs(m.lastLogin)) : '<span class="muted">Hiç girmedi</span>') + (m.pwChanged ? '<small>Şifreyi değiştirdi · ' + esc(stampMs(m.pwChanged)) + '</small>' : '') : '<span class="muted">—</span>';
+      return '<tr class="' + (act ? '' : 'uoff') + '"><td class="c-no"><b>' + esc(noTxt) + '</b></td><td class="c-nm">' + esc(nmTxt || 'boş') + tag + '</td><td class="c-sf"><span class="chip ' + (sf === 'Kiracı' ? 'kr' : '') + '">' + esc(sf) + '</span></td><td class="c-un">@' + esc(u.username) + '</td><td>' + esc(u.role) + '</td><td class="c-st">' + st + warn + '</td><td class="c-ls">' + last + '</td><td class="c-mn"><span class="actions umw"><button type="button" class="umore" data-act="user-menu" data-id="' + u.id + '" aria-label="İşlemler" aria-haspopup="menu">⋯</button></span></td></tr>';
+    }).join('');
+    const tbl = rows ? '<div class="utw"><table class="utbl"><thead><tr><th>Daire</th><th>Sakin</th><th>Statü</th><th>Kullanıcı adı</th><th>Rol</th><th>Durum</th><th>Son giriş</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="empty">Henüz kullanıcı yok.</p>';
+    const all = S.logs().map((l) => ({ t: l.t, text: l.text })).concat(((L && L.log) || []).map((l) => ({ t: l.t, text: l.text }))).sort((x, y) => (x.t < y.t ? 1 : -1));
+    ui.logAllList = all;
+    const logs = all.slice(0, 5).map((l) => '<div class="lrow static"><span class="who"><b>' + esc(l.text) + '</b><small>' + esc(stampIso(l.t)) + '</small></span></div>').join('');
     return '<section class="card"><div class="card-h"><b>Kullanıcılar</b><button type="button" class="btn primary" data-act="user-new">+ Kullanıcı ekle</button></div>' +
-      '<p class="hint">Her kullanıcı bir daireye bağlıdır. Sakin yalnızca izin verdiğiniz bölümleri görür; ödeme bildirimi ve talep göndermek dışında hiçbir kaydı değiştiremez.</p>' + (cfg.on ? '<div class="addrbar"><label class="f">Sakin giriş adresi<input id="res-url" readonly value="' + esc(residentUrl()) + '" data-act="res-sel"></label><span class="actions"><button type="button" class="btn ghost" data-act="res-copy">Kopyala</button><button type="button" class="btn ghost" data-act="res-share">Paylaş</button></span></div>' : '') +
+      (cfg.on ? '<div class="addrbar"><label class="f">Sakin giriş adresi<input id="res-url" readonly value="' + esc(residentUrl()) + '" data-act="res-sel"></label><span class="actions"><button type="button" class="btn ghost" data-act="res-copy">Kopyala</button><button type="button" class="btn ghost" data-act="res-share">Paylaş</button></span></div>' : '') +
       (cfg.on && APT.sakin.idFromUrl(cfg.url) !== cfgSrvId() ? '<p class="hint warn">Adresin kısa olması için sunucu kodunu ayar dosyasına (<b>config.js</b> → <b>SRV_ID</b>) yazın ve uygulamayı yeniden yükleyin. Kod:<br><b class="wrapurl">' + esc(APT.sakin.idFromUrl(cfg.url)) + '</b></p>' : '') +
-      (rows || '<p class="empty">Henüz kullanıcı yok.</p>') + '</section>' +
-      '<div class="cols top">' + sv + '</div>' +
+      tbl + '</section>' +
       '<section class="card"><div class="card-h"><b>İşlem günlüğü</b>' + (all.length > 5 ? '<button type="button" class="btn ghost" data-act="log-all">Tüm günlüğü göster (' + all.length + ')</button>' : '') + '</div>' + (logs || '<p class="hint">Kayıt yok.</p>') + '</section>';
   }
   function userForm(u) {
@@ -1012,12 +1024,12 @@
       '<div class="actions"><button class="btn primary" data-act="backup-dl">Yedek indir</button></div></section>';
     const pInst = '<section class="card"><div class="card-h"><b>Uygulamayı cihaza yükle</b></div>' + installCard() + '</section>';
     const pVer = '<section class="card"><div class="card-h"><b>Sürüm ' + APP_VERSION + '</b></div>' + CHANGELOG.map((c) => '<p class="hint"><b>' + esc(c[0]) + '</b> · ' + esc(c[1]) + '</p><ul class="chlog">' + c[2].map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>').join('') + '</section>';
-    const body = tab === 'veri' ? '<div class="cols top">' + pDrive + pBak + '</div>'
+    const body = tab === 'veri' ? '<div class="cols top">' + pDrive + pBak + '</div>' + srvCard()
       : tab === 'yonetim' ? '<div class="cols top">' + pDev + pKasa + '</div>'
       : tab === 'kullanicilar' ? usersTab()
       : tab === 'uygulama' ? pVer + pInst
       : pTema + pLock + '<div class="cols top">' + pApt + pRem + '</div>';
-    return head('Ayarlar', 'Tema bu cihaza özeldir; diğer ayarlar Drive ile tüm cihazlarda geçerlidir') +
+    return head('Ayarlar') +
       '<div class="tabsw no-print" role="tablist">' + AY_TABS.map((t) => '<button type="button" role="tab" class="' + (tab === t[0] ? 'on' : '') + '" data-act="ayar-tab" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + body;
   }
 

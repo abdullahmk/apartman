@@ -45,7 +45,7 @@
     r.innerHTML = '<div class="lk-box"><div class="lk-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div>' +
       '<h1>' + esc(apt) + '</h1><p class="lk-sub">Yönetici paneli</p>' +
       '<form id="lk-form" autocomplete="off"><label class="lk-f">Şifre<input id="lk-pw" type="password" autocomplete="current-password" autofocus></label>' +
-      '<p class="lk-err" id="lk-err" role="alert"></p><button class="lk-btn" id="lk-go">Aç</button></form>' +
+      '<p class="lk-err" id="lk-err" role="alert"></p><button class="lk-btn" id="lk-go">Giriş</button></form>' +
       '<button type="button" class="lk-link" id="lk-forgot">Şifremi unuttum</button></div>';
     const pw = document.getElementById('lk-pw'), err = document.getElementById('lk-err'), go = document.getElementById('lk-go');
     const unlock = () => { locked = false; document.documentElement.classList.remove('locked'); r.innerHTML = ''; if (onUnlock) onUnlock(); else if (APT.app) APT.app.render(); };
