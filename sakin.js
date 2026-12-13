@@ -67,10 +67,11 @@
         o.katki = S.shareTasks().filter((t) => S.shareFlats(t).some((x) => x.id === f.id)).map((t) => {
           const s = S.shareState(t, f), h = S.residentForDate(f, S.shareDate(t));
           const r = { id: t.id, title: t.title, amount: s.amount, paid: s.paid, rest: s.rest, due: t.share.due || '', state: s.rest <= 0 ? 'ok' : s.paid > 0 ? 'part' : s.overdue ? 'due' : 'fut', prev: prevOf(h) };
+          if (r.prev && r.rest > 0) return null;   // önceki sakinin borcu sakin ekranında gösterilmez
           if (t.note) r.note = String(t.note).slice(0, 600);
           if (S.shareOwnerPays(t, f)) r.o = 1;
           return r;
-        });
+        }).filter(Boolean);
       }
       return o;
     };
@@ -240,6 +241,12 @@
             '<small class="rs-prev">' + esc(fmtT(q.at)) + (q.note ? ' · Yönetici notu: ' + esc(q.note) : '') + '</small></div>';
         }).join('') : '<p class="muted">Henüz talep göndermediniz.</p>');
     }
+    /* önceki sakine ait ödenmemiş katkı payları sakin ekranında gösterilmez (eski sunucu verisi için de) */
+    const cleanBlock = (b) => {
+      const cl = (x) => { if (x && x.katki) x.katki = x.katki.filter((k) => !(k.prev && k.rest > 0)); };
+      if (b) { cl(b); (b.units || []).forEach(cl); }
+      return b;
+    };
     const THEMES = [['light', 'Açık'], ['dark', 'Koyu'], ['system', 'Sistemle aynı']];
     const getTheme = () => lsGet('apt_theme') || 'system';
     function applyTheme(v) {
@@ -313,14 +320,14 @@
         const u = norm(f.u.value), v = await verifier(u, f.p.value);
         const r = await call(url, { action: 'login', u, v });
         if (!r.ok || !r.block) return drawLogin(r.ok ? ERR.server : errText(r), f.u.value);
-        sess = { token: r.token, user: r.user, block: r.block, announces: r.announces || (r.announce ? [r.announce] : []), claims: r.claims || [], reqs: r.reqs || [], now: r.now, remember: !!f.rem.checked };
+        sess = { token: r.token, user: r.user, block: cleanBlock(r.block), announces: r.announces || (r.announce ? [r.announce] : []), claims: r.claims || [], reqs: r.reqs || [], now: r.now, remember: !!f.rem.checked };
         if (sess.remember) remSave(); else remClear();
         if (r.block.apt) { lsSet('apt.name', r.block.apt); installMeta(); }
         tab = tabsOf(r.block)[0][0]; selFid = ''; panel = null; flash = ''; draw();
       });
     }
     function apply(r) {
-      if (r.block) sess.block = r.block;
+      if (r.block) sess.block = cleanBlock(r.block);
       sess.announces = r.announces || (r.announce ? [r.announce] : []); sess.claims = r.claims || sess.claims; sess.reqs = r.reqs || sess.reqs; sess.now = r.now || sess.now;
       if (r.token) sess.token = r.token;
       remSave();
@@ -392,7 +399,7 @@
       shell('<p class="rs-sub">Giriş yapılıyor…</p>');
       const r = await call(url, { action: 'data', token: o.t });
       if (r && r.ok && r.block) {
-        sess = { token: r.token || o.t, user: r.user || o.u, block: r.block, announces: r.announces || [], claims: r.claims || [], reqs: r.reqs || [], now: r.now, remember: true };
+        sess = { token: r.token || o.t, user: r.user || o.u, block: cleanBlock(r.block), announces: r.announces || [], claims: r.claims || [], reqs: r.reqs || [], now: r.now, remember: true };
         remSave(); if (r.block.apt) { lsSet('apt.name', r.block.apt); installMeta(); }
         tab = tabsOf(r.block)[0][0]; selFid = ''; panel = null; flash = ''; return draw();
       }
