@@ -510,3 +510,4 @@ button.busy::before { content: ''; display: inline-block; flex: none; width: 13p
 .rs .rs-act .btn.ghost { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
 .kasa-stack{display:grid;gap:16px}.kasa-stack>section{min-width:0}
+.logall{max-height:60vh;overflow-y:auto;margin:0 -4px;padding:0 4px}

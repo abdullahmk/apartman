@@ -745,13 +745,14 @@
       const rows = periods.map((p) => {
         const t = txs.find((x) => x.type === 'gelir' && x.category === 'Aidat' && x.flatId === f.id && x.period === p);
         if (t) { tp += Number(t.amount); return [S.monthLabel(p), 'Ödendi', fmtDate(t.date), money(t.amount)]; }
+        if (f.noDues) return null;
         if (S.isOverdue(p)) {
           tl += dues; const pr = S.residentFor(f, p);
           if (pr) { let g = pgs.find((x) => x.r === pr); if (!g) pgs.push(g = { r: pr, n: 0 }); g.n++; }
           return [S.monthLabel(p), '<b class="due">Borç</b>' + (pr ? '<span class="ptag">' + prevTag(pr) + ': ' + esc(pr.name || 'isimsiz') + '</span>' : ''), '—', money(dues)];
         }
         return [S.monthLabel(p), 'Vadesi gelmedi', '—', money(dues)];
-      });
+      }).filter(Boolean);
       const kt = S.shareTasks().filter((t) => S.shareFlats(t).indexOf(f) >= 0 || S.shareFlats(t).some((x) => x.id === f.id));
       let kPaid = 0, kRest = 0;
       const kRows = kt.map((t) => {
@@ -764,7 +765,7 @@
       return {
         file: 'ekstre-daire-' + f.no,
         csv: [['Dönem', 'Durum', 'Ödeme tarihi', 'Tutar']].concat(rows.map((r) => r.map((c) => String(c).replace(/<[^>]+>/g, ''))), katCsv),
-        html: paperHead('Daire Hesap Ekstresi', 'Daire ' + f.no + (who(f) ? ' · ' + who(f) : '')) + sumBoxes([['Aidat ödenen', money(tp)], ['Aidat borcu', money(tl)]].concat(kRows.length ? [['Katkı payı ödenen', money(kPaid)], ['Katkı payı kalan', money(kRest)]] : []).concat(pgs.length ? pgs.map((g) => [esc(g.r.name || 'Önceki sakin') + ' (' + prevTag(g.r).toLowerCase() + ')', money(g.n * dues)]).concat([[esc(who(f) || 'Şimdiki sakin') + ' (şimdiki)', money(tl - pgs.reduce((a, g) => a + g.n * dues, 0))]]) : [])) + '<h3>Aidat</h3>' + table([['Dönem'], ['Durum'], ['Ödeme tarihi'], ['Tutar', 1]], rows) + katHtml,
+        html: paperHead('Daire Hesap Ekstresi', 'Daire ' + f.no + (who(f) ? ' · ' + who(f) : '')) + sumBoxes([['Aidat ödenen', money(tp)], ['Aidat borcu', money(tl)]].concat(kRows.length ? [['Katkı payı ödenen', money(kPaid)], ['Katkı payı kalan', money(kRest)]] : []).concat(pgs.length ? pgs.map((g) => [esc(g.r.name || 'Önceki sakin') + ' (' + prevTag(g.r).toLowerCase() + ')', money(g.n * dues)]).concat([[esc(who(f) || 'Şimdiki sakin') + ' (şimdiki)', money(tl - pgs.reduce((a, g) => a + g.n * dues, 0))]]) : [])) + '<h3>Aidat</h3>' + (f.noDues ? '<p class="muted">Bu daire aidattan muaftır; borç hesaplanmaz.</p>' : '') + (rows.length ? table([['Dönem'], ['Durum'], ['Ödeme tarihi'], ['Tutar', 1]], rows) : '') + katHtml,
       };
     }
     const fl = S.flats();
@@ -928,8 +929,9 @@
       const act = isActive(u);
       return '<div class="lrow static' + (act ? '' : ' uoff') + '"><span class="who"><b><span class="sdot" title="' + (act ? 'Aktif' : 'Pasif') + '"></span>' + esc('Daire ' + (fl.length ? fl.map((x) => x.no).join(' + ') : '?') + ' · ' + (nm || 'boş')) + (ownedBy(u).length ? ' <span class="chip" style="margin-left:6px">Ev sahibi: ' + ownedBy(u).map((x) => x.no).join(', ') + '</span>' : '') + '</b><small>@' + esc(u.username) + ' · ' + esc(u.role) + '</small>' + (act ? info : '<small class="warn">Giriş yapamaz' + (u.pasifAt ? ' · pasifleştirilme: ' + esc(fmtDate(u.pasifAt)) : '') + '</small>') + warn + '</span><span class="actions umw"><button type="button" class="umore" data-act="user-menu" data-id="' + u.id + '" aria-label="İşlemler" aria-haspopup="menu">⋯</button></span></div>';
     }).join('');
-    const all = S.logs().map((l) => ({ t: l.t, text: l.text })).concat(((L && L.log) || []).map((l) => ({ t: l.t, text: l.text }))).sort((x, y) => (x.t < y.t ? 1 : -1)).slice(0, 40);
-    const logs = all.map((l) => '<div class="lrow static"><span class="who"><b>' + esc(l.text) + '</b><small>' + esc(stampIso(l.t)) + '</small></span></div>').join('');
+    const all = S.logs().map((l) => ({ t: l.t, text: l.text })).concat(((L && L.log) || []).map((l) => ({ t: l.t, text: l.text }))).sort((x, y) => (x.t < y.t ? 1 : -1));
+    ui.logAllList = all;
+    const logs = all.slice(0, 5).map((l) => '<div class="lrow static"><span class="who"><b>' + esc(l.text) + '</b><small>' + esc(stampIso(l.t)) + '</small></span></div>').join('');
     const stChip = !cfg.on ? '<span class="chip">Kurulmadı</span>' : srv.err ? '<span class="chip warn">' + esc(srv.err) + '</span>' : L ? (L.ver < SRV_VER ? '<span class="chip warn">Betik güncel değil</span>' : '<span class="chip ok">Bağlı</span>') : '<span class="chip">Kontrol ediliyor…</span>';
     const sv = '<section class="card grow1"><div class="card-h"><b>Sunucu</b>' + stChip + '</div>' +
       (cfg.on ? '<p class="hint">Veriler değiştikçe sunucuya kendiliğinden gönderilir.' + (srv.at ? ' Son kontrol: ' + esc(stampMs(srv.at)) + '.' : '') + '</p>' + (L && L.ver < SRV_VER ? '<p class="hint warn">Sunucu betiğinin yeni sürümü var: “Sunucu ayarları”ndan kodu yeniden kopyalayıp betiğe yapıştırın ve yeni sürüm olarak dağıtın.</p>' : '')
@@ -940,7 +942,7 @@
       (cfg.on && APT.sakin.idFromUrl(cfg.url) !== cfgSrvId() ? '<p class="hint warn">Adresin kısa olması için sunucu kodunu ayar dosyasına (<b>config.js</b> → <b>SRV_ID</b>) yazın ve uygulamayı yeniden yükleyin. Kod:<br><b class="wrapurl">' + esc(APT.sakin.idFromUrl(cfg.url)) + '</b></p>' : '') +
       (rows || '<p class="empty">Henüz kullanıcı yok.</p>') + '</section>' +
       '<div class="cols top">' + sv + '</div>' +
-      '<section class="card"><div class="card-h"><b>İşlem günlüğü</b></div>' + (logs || '<p class="hint">Kayıt yok.</p>') + '</section>';
+      '<section class="card"><div class="card-h"><b>İşlem günlüğü</b>' + (all.length > 5 ? '<button type="button" class="btn ghost" data-act="log-all">Tüm günlüğü göster (' + all.length + ')</button>' : '') + '</div>' + (logs || '<p class="hint">Kayıt yok.</p>') + '</section>';
   }
   function userForm(u) {
     const isNew = !u, p = (u && u.perms) || ROLE_PERMS['Sakin'];
@@ -1400,6 +1402,7 @@
       toast(ok ? 'Sunucuya gönderildi.' : 'Sunucuya ulaşılamadı.');
     },
     async 'srv-refresh'() { await srvRefresh(); },
+    'log-all'() { openModal('<h2>İşlem günlüğü (' + (ui.logAllList || []).length + ')</h2><div class="logall">' + (ui.logAllList || []).map((l) => '<div class="lrow static"><span class="who"><b>' + esc(l.text) + '</b><small>' + esc(stampIso(l.t)) + '</small></span></div>').join('') + '</div>'); },
     'announce-new'() { openModal(annForm(null)); },
     'announce-edit'(el) { const a = announceList().find((x) => x.id === el.dataset.id); if (a) openModal(annForm(a)); },
     'announce-del'(el) { if (!window.confirm('Duyuru silinsin mi?')) return; saveAnnounces(announceList().filter((x) => x.id !== el.dataset.id)); render(); toast('Duyuru silindi.'); },
