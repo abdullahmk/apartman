@@ -986,6 +986,15 @@
     const themes = [['light', 'Açık', '#FFFFFF'], ['dark', 'Koyu', '#1B2638'], ['system', 'Sistemle aynı', 'linear-gradient(90deg,#FFFFFF 50%,#1B2638 50%)']];
     const tab = AY_TABS.some((t) => t[0] === ui.ayarTab) ? ui.ayarTab : 'genel';
     const pTema = '<section class="card"><div class="card-h"><b>Tema</b></div><label class="f">Görünüm<select aria-label="Tema" id="theme-sel" data-change="theme">' + themes.map((t) => '<option value="' + t[0] + '"' + (th === t[0] ? ' selected' : '') + '>' + t[1] + '</option>').join('') + '</select></label></section>';
+    const lockOn = !!(APT.lock && APT.lock.enabled());
+    const lockWaits = [[0, 'Uygulamadan her çıkışta'], [30, '30 saniye sonra'], [60, '1 dakika sonra'], [300, '5 dakika sonra'], [900, '15 dakika sonra'], [1800, '30 dakika sonra'], [-1, 'Yalnızca uygulama açılırken']];
+    const pLock = '<section class="card"><div class="card-h"><b>Uygulama kilidi</b></div>' + (lockOn
+      ? '<p class="hint">Kilit açık: yönetici paneli her açılışta şifre sorar. Şifre yalnızca bu cihazda saklanır; sakin ekranı kilitlenmez.</p>' +
+        '<label class="f">Tekrar kilitlenme<select aria-label="Tekrar kilitlenme" data-change="lock-wait">' + lockWaits.map((x) => '<option value="' + x[0] + '"' + (APT.lock.getWait() === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label>' +
+        '<p class="hint">Uygulamayı arka planda bu süreden uzun bırakırsanız şifre tekrar sorulur.</p>' +
+        '<div class="actions"><button type="button" class="btn ghost" data-act="lock-change">Şifreyi değiştir</button><button type="button" class="btn ghost" data-act="lock-off">Kilidi kapat</button></div>'
+      : '<p class="hint">Yönetici paneli açılırken şifre sorulsun. Şifre yalnızca bu cihazda saklanır. Unutursanız, şifreyi belirlerken bağlı olan Google hesabıyla giriş yaparak kilidi kaldırabilirsiniz.</p>' +
+        '<div class="actions"><button type="button" class="btn primary" data-act="lock-set">Kilit kur</button></div>') + '</section>';
     const pDrive = '<section class="card grow1"><div class="card-h"><b>Google Drive</b></div>' + driveCard() + '</section>';
     const pApt = '<section class="card grow1"><div class="card-h"><b>Apartman ve aidat</b></div><form data-form="settings">' +
       '<label class="f">Apartman adı<input name="apartmentName" value="' + esc(st.apartmentName) + '"></label>' +
@@ -1007,7 +1016,7 @@
       : tab === 'yonetim' ? '<div class="cols top">' + pDev + pKasa + '</div>'
       : tab === 'kullanicilar' ? usersTab()
       : tab === 'uygulama' ? pVer + pInst
-      : pTema + '<div class="cols top">' + pApt + pRem + '</div>';
+      : pTema + pLock + '<div class="cols top">' + pApt + pRem + '</div>';
     return head('Ayarlar', 'Tema bu cihaza özeldir; diğer ayarlar Drive ile tüm cihazlarda geçerlidir') +
       '<div class="tabsw no-print" role="tablist">' + AY_TABS.map((t) => '<button type="button" role="tab" class="' + (tab === t[0] ? 'on' : '') + '" data-act="ayar-tab" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + body;
   }
@@ -1327,6 +1336,9 @@
     'acct-cancel'() { D.disconnect(); pendingRemote = null; closeModal(); renderChrome(); render(); toast('Hesap değiştirme iptal edildi; Drive bağlantısı kesildi.'); },
     theme(el) { setTheme(el.dataset.v); render(); },
     install: async () => { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; render(); } },
+    'lock-set'() { APT.lock.dialog('set', () => { toast('Uygulama kilidi açıldı.'); render(); }); },
+    'lock-change'() { APT.lock.dialog('change', () => { toast('Şifre değiştirildi.'); render(); }); },
+    'lock-off'() { APT.lock.dialog('off', () => { toast('Kilit kapatıldı.'); render(); }); },
     ics() { downloadFile('aidat-hatirlatma.ics', icsText(), 'text/calendar'); toast('Takvim dosyası indirildi; açıp takvime ekleyin.'); },
     'backup-dl'() { downloadFile('apartman-yedek-' + S.isoDate(S.clock.today()) + '.json', S.exportData(), 'application/json'); toast('Yedek dosyası indirildi.'); },
     export() { downloadFile('apartman-devir-' + S.isoDate(S.clock.today()) + '.json', S.exportData(), 'application/json'); toast('Devir dosyası oluşturuldu.'); },
@@ -1495,6 +1507,7 @@
       form.querySelectorAll('[data-sec=own]').forEach((x) => { x.hidden = v === 'Ev sahibi'; });
     },
     theme(el) { setTheme(el.value); render(); },
+    'lock-wait'(el) { APT.lock.setWait(el.value); toast('Kaydedildi.'); },
     'user-role'(el) {
       const pr = ROLE_PERMS[el.value] || {};
       PERM_LABELS.forEach((x) => { const c = el.closest('form').querySelector('[name=perm_' + x[0] + ']'); if (c) c.checked = !!pr[x[0]]; });
@@ -1657,6 +1670,7 @@
   /* ---------- ana çizim ---------- */
   function render() {
     if (residentMode) return;
+    if (APT.lock && APT.lock.isLocked()) return;
     renderChrome();
     const st = S.get().settings;
     const main = $('#main');
@@ -1673,7 +1687,7 @@
 
   applyTheme(getTheme());
   APT.app = { render, ui, openModal, closeModal, toast, ACTS, FORMS };
-  if (residentMode) { APT.sakin.mount(); } else render();
+  if (residentMode) { APT.sakin.mount(); } else if (APT.lock && APT.lock.enabled()) { APT.lock.show(() => render()); } else render();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

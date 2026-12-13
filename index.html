@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('apt_theme')||'light'}catch(e){}</script>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('apt_theme')||'light'}catch(e){}try{if(localStorage.getItem('apt_lock')&&!/^#\/sakin/.test(location.hash)&&!/[?&]sakin(=|&|$)/.test(location.search))document.documentElement.classList.add('locked')}catch(e){}</script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -30,6 +30,7 @@
 <script src="store.js"></script>
 <script src="sakin.js"></script>
 <script src="drive.js"></script>
+<script src="lock.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

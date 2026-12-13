@@ -586,3 +586,21 @@ button.busy::before { content: ''; display: inline-block; flex: none; width: 13p
 .rs.rs-in { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding-bottom: 0; }
 .rs.rs-in > .rs-body { flex: 1 0 auto; padding-bottom: 20px; }
 .rs-nav { position: sticky; bottom: 0; left: auto; right: auto; margin: 0 -14px; flex: none; }
+
+/* yönetici paneli kilidi */
+html.locked #app, html.locked #modal-root, html.locked #toast { display: none !important; }
+#lock-root:empty { display: none; }
+#lock-root { position: fixed; inset: 0; z-index: 9999; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.lk-box { width: 100%; max-width: 380px; text-align: center; }
+.lk-ic { width: 68px; height: 68px; margin: 0 auto 14px; border-radius: 20px; background: var(--accent); color: var(--accent-text); display: flex; align-items: center; justify-content: center; }
+.lk-box h1 { margin: 0; font-size: 24px; } .lk-sub { margin: 4px 0 22px; color: var(--muted); }
+.lk-f { display: block; text-align: left; margin-bottom: 12px; font-size: 14px; color: var(--muted); font-weight: 600; }
+.lk-f input { display: block; width: 100%; margin-top: 6px; min-height: 52px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--border2); background: var(--surface); color: var(--text); font: inherit; font-size: 17px; }
+.lk-err { min-height: 20px; margin: 0 0 8px; color: var(--danger); font-size: 14px; }
+.lk-btn { width: 100%; min-height: 52px; border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-text); font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.lk-btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--border2); }
+.lk-btn:disabled { opacity: .6; }
+.lk-link { margin-top: 14px; background: none; border: 0; color: var(--link); font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer; padding: 8px; }
+.lk-dlg { position: fixed; inset: 0; z-index: 9998; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.lk-card { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px; }
+.lk-card h2 { margin: 0 0 14px; font-size: 19px; } .lk-act { display: flex; gap: 10px; } .lk-act .lk-btn { flex: 1; }

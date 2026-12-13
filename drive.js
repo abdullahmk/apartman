@@ -94,6 +94,11 @@
     setInfo({ email });
     return { email, changed: !!prev && prev !== email };
   }
+  /* Kilit sıfırlama için: Google hesabını doğrulatır, kayıtlı hesabın aynısı mı döner */
+  async function proveAccount() {
+    await requestToken({ prompt: 'select_account' });
+    return fetchEmail();
+  }
   function disconnect() {
     try { if (token && global.google && global.google.accounts) global.google.accounts.oauth2.revoke(token, () => {}); } catch (e) { /* önemsiz */ }
     token = null; tokenExp = 0;
@@ -143,5 +148,5 @@
     timer = setTimeout(() => { if (tokenValid() && S().meta().dirty) sync({ interactive: false }).then(() => cb && cb(null), (e) => cb && cb(e)); }, 4000);
   }
 
-  APT.drive = { state, connect, disconnect, peek, sync, schedule, configured, tokenValid, _info: info };
+  APT.drive = { state, proveAccount, connect, disconnect, peek, sync, schedule, configured, tokenValid, _info: info };
 })(typeof window !== 'undefined' ? window : globalThis);
