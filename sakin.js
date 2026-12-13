@@ -104,7 +104,7 @@
     isler: '<path d="M14.5 6.5l3 3M4 20l1-4L16 5a2.1 2.1 0 013 3L8 19l-4 1z"/>',
     talep: '<path d="M4 5h16v11H9l-5 4z"/>',
     hesap: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
-    down: '<path d="M12 4v15M6 13l6 6 6-6"/>', up: '<path d="M12 20V5M6 11l6-6 6 6"/>', chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>', refresh: '<path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+    down: '<path d="M12 4v15M6 13l6 6 6-6"/>', up: '<path d="M12 20V5M6 11l6-6 6 6"/>', chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>', refresh: '<path d="M20 12a8 8 0 10-2.3 5.7M20 5v7h-7"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
     rehber: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4zM5 17a3 3 0 013-3h11"/>', ozet: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', out: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>', home: '<path d="M4 21V7l8-4 8 4v14M4 21h16M9 21v-5h6v5M9 10h2M13 10h2M9 13h2M13 13h2"/>',
   };
   const ico = (n, sz, sw) => '<svg width="' + (sz || 24) + '" height="' + (sz || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICO[n] + '</svg>';
@@ -222,6 +222,7 @@
     document.body.classList.add('rs-mode');
     installMeta();
     if (!(() => { try { return g.localStorage.getItem('apt_theme'); } catch (e) { return ''; } })()) document.documentElement.dataset.theme = 'system';
+    schemeFix(document.documentElement.dataset.theme || 'light');
     let sess = null, ifil = 'all', tab = '', panel = null, flash = '', url = '', busy = false, lastBtn = null, selFid = '';
     const BUSYTXT = { 'rs-ref': 'Yenileniyor…', data: 'Yenileniyor…', claim: 'Gönderiliyor…', req: 'Gönderiliyor…', chpw: 'Kaydediliyor…' };
     root.addEventListener('click', (e) => { lastBtn = e.target.closest && e.target.closest('button'); }, true);
@@ -324,8 +325,14 @@
     };
     const THEMES = [['light', 'Açık'], ['dark', 'Koyu'], ['system', 'Sistemle aynı']];
     const getTheme = () => lsGet('apt_theme') || 'system';
+    /* tarayıcının (örn. Edge iPhone) kendi karartmasını engelle: sayfa hem açık hem koyu temayı kendisi çiziyor */
+    function schemeFix(v) {
+      let cs = document.querySelector('meta[name="color-scheme"]'); if (!cs) { cs = document.createElement('meta'); cs.name = 'color-scheme'; document.head.appendChild(cs); }
+      cs.content = 'light dark'; document.documentElement.style.colorScheme = v === 'dark' ? 'dark' : 'light dark';
+    }
     function applyTheme(v) {
       document.documentElement.dataset.theme = v; lsSet('apt_theme', v);
+      schemeFix(v);
       const dark = v === 'dark' || (v === 'system' && g.matchMedia && g.matchMedia('(prefers-color-scheme: dark)').matches);
       const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#0E1626' : '#13203A');
     }
@@ -337,7 +344,7 @@
       const row = (t, ic, tone, title, sub) => '<button type="button" class="hg-row" data-tab="' + t + '"><span class="hg-ic t-' + tone + '">' + ico(ic, 22) + '</span><span class="hg-t"><b>' + title + '</b><small>' + sub + '</small></span>' + ico('chev', 20) + '</button>';
       const who = us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no : 'Kullanıcı', nm = us ? '' : b.flat && b.flat.name ? b.flat.name : '';
       const grp = (title, rows) => (rows.filter(Boolean).length ? '<section class="hg"><h4>' + title + '</h4><div class="hg-box">' + rows.filter(Boolean).join('') + '</div></section>' : '');
-      return '<div class="hg-me"><span class="rs-av">' + ico('user', 32) + '</span><div><b>' + esc(who) + '</b>' + (nm ? '<span>' + esc(nm) + '</span>' : '') + '<small>Kullanıcı adı: ' + esc(s.user) + '</small></div></div>' +
+      return '' +
         grp('Bilgi', [p.rehber ? row('rehber', 'rehber', 'blue', 'Daire rehberi', 'Komşular ve acil durum numaraları') : '', p.ozet ? row('ozet', 'ozet', 'teal', 'Genel durum', 'Dairelerin borç özeti') : '']) +
         grp('Uygulama', ['<div id="rs-addrw">' + addRow() + '</div>', '<div class="hg-theme"><span class="hg-ic t-purple">' + ico('theme', 22) + '</span><div class="hg-t"><b>Görünüm</b>' + themeBtns() + '</div></div>']) +
         grp('Hesap', ['<details class="hg-pw"><summary><span class="hg-ic t-amber">' + ico('lock', 22) + '</span><span class="hg-t"><b>Şifre değiştir</b><small>Kullanıcı şifrenizi güncelleyin</small></span>' + ico('chev', 20) + '</summary>' +
@@ -423,7 +430,7 @@
       url = resolveUrl();
       shell('<form id="rs-login" class="rs-form rs-card">' +
         '<label class="f">Kullanıcı adı<input name="u" autocomplete="username" autocapitalize="off" required></label><label class="f">Şifre<input type="password" name="p" autocomplete="current-password" required></label>' +
-        '<label class="rs-rem"><input type="checkbox" name="rem" checked> Beni hatırla <small>(bir sonraki açışta kullanıcı adı ve şifre sormaz)</small></label>' +
+        '<label class="rs-rem"><input type="checkbox" name="rem" checked> Beni hatırla</label>' +
         (err || !url ? '<p class="rs-err" role="alert">' + esc(err || ERR.nourl) + '</p>' : '') + '<div class="actions"><button class="btn primary lgb">Giriş yap</button></div></form><div id="rs-addw">' + addInner() + '</div><p class="rs-sub rs-intro">' + esc(INTRO) + '</p>');
       const f = document.getElementById('rs-login'); bindAdd();
       /* tarayıcı otomatik doldurma eski (yanlış) değeri geri getirmesin; yazarken eski içerik silinsin */
@@ -485,7 +492,8 @@
       const TITLE = { aidat: 'Aidat', katki: 'Katkı payı', isler: 'İşler', talep: 'Talepler', hesap: 'Daha fazla', rehber: 'Daire rehberi', ozet: 'Genel durum' };
       const htitle = panel && panel.type === 'job' ? 'İş açıklaması' : panel && panel.type === 'claim' ? 'Ödeme bildirimi' : panel && panel.type === 'req' ? 'Yeni talep' : TITLE[tab] || '';
       const sub = '<div class="rs-who"><b>' + esc(us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no + (b.flat.name ? ' · ' + b.flat.name : '') : 'Kullanıcı') + '</b><small>' + (us ? us.length + ' daire · ' : '') + 'Veriler ' + esc(fmtD((b.at || '').slice(0, 10))) + ' tarihli</small></div>';
-      shell((tab === 'hesap' || panel ? '' : sub) + an + (sel ? '<div class="rs-selw">' + sel + '</div>' : '') + fl + '<div class="rs-body">' + body + '</div>' +
+      const subH = '<div class="rs-who"><b>' + esc(us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no + (b.flat.name ? ' · ' + b.flat.name : '') : 'Kullanıcı') + '</b><small>' + (us ? us.length + ' daire · ' : '') + 'Kullanıcı adı: ' + esc(sess.user) + '</small></div>';
+      shell((panel ? '' : tab === 'hesap' ? subH : sub) + an + (sel ? '<div class="rs-selw">' + sel + '</div>' : '') + fl + '<div class="rs-body">' + body + '</div>' +
         '<nav class="rs-nav" aria-label="Bölümler">' + NAV.map((t) => '<button type="button" data-tab="' + t[0] + '" class="' + (actTab === t[0] ? 'on' : '') + '"' + (actTab === t[0] ? ' aria-current="page"' : '') + '>' + '<i class="rs-ni tn-' + t[0] + '">' + ico(t[0], 22, 2.2) + '</i><span>' + t[1] + '</span></button>').join('') + '</nav>', htitle);
       bindTheme(); bindAdd();
       root.querySelectorAll('[data-ifil]').forEach((el) => { el.onclick = () => { ifil = el.dataset.ifil; draw(); }; });

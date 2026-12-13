@@ -570,3 +570,19 @@ button.busy::before { content: ''; display: inline-block; flex: none; width: 13p
 .tn-aidat { background: #3B6FE0; } .tn-katki { background: #2E9E5B; } .tn-isler { background: #D98A1F; } .tn-talep { background: #7A5AF0; } .tn-hesap { background: #64748B; }
 .rs-nav button.on .rs-ni { opacity: 1; box-shadow: 0 0 0 2px var(--link); }
 .rs-nav button { min-height: 68px; gap: 4px; font-size: 12px; }
+
+.rs option { background: var(--input); color: var(--text); }
+.rs-ib.busy { opacity: 1; }
+.rs-ib.busy::before { display: none; }
+.rs-ib.busy svg { animation: spn .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .rs-ib.busy svg { animation-duration: 1.8s; } }
+
+/* yenile düğmesi: bekleyince ok kendi merkezinde döner */
+.rs-ib.busy { opacity: 1; }
+.rs-ib.busy::before { display: none; }
+.rs-ib.busy svg { animation: spn .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .rs-ib.busy svg { animation-duration: 1.8s; } }
+/* alt sekme çubuğu: tarayıcı menüleri açılıp kapanırken kaymasın diye fixed yerine sayfa akışında yapışkan (sticky) */
+.rs.rs-in { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding-bottom: 0; }
+.rs.rs-in > .rs-body { flex: 1 0 auto; padding-bottom: 20px; }
+.rs-nav { position: sticky; bottom: 0; left: auto; right: auto; margin: 0 -14px; flex: none; }
