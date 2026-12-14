@@ -230,7 +230,7 @@
   function collectCard() {
     const cur = S.curYm(), ms = S.monthSummary(cur), dues = Number((S.get().settings || {}).monthlyDues) || 0;
     const pct = ms.expected ? Math.round(100 * ms.paid / ms.expected) : 0, wait = Math.max(0, ms.expected - ms.paid) * dues;
-    const bk = backupChip(false);
+    const bk = APT.drive && APT.drive.state().email ? '' : backupChip(false);
     return '<section class="card collect"><div class="card-h"><b>' + esc(S.monthLabel(cur)) + ' tahsilatı</b>' + bk + '</div>' +
       '<div class="cl-big">' + ms.paid + ' / ' + ms.expected + ' <small>daire ödedi</small></div>' +
       '<div class="cl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div>' +
@@ -1073,14 +1073,7 @@
   const AY_TABS = [['genel', 'Genel'], ['veri', 'Veri'], ['kullanicilar', 'Kullanıcılar'], ['uygulama', 'Uygulama']];
   const APP_VERSION = '1.0.0';
   const CHANGELOG = [
-    ['1.0.0', '07.12.2026', [
-      'Daire, sakin ve önceki sakin kayıtları; statü (ev sahibi / kiracı / ev boş), meslek ve sakin bilgi penceresi',
-      'Aidat takibi, önceki ev sahibi / kiracıdan kalan borçların ayrı gösterimi',
-      'İşlere bağlı daire başı katkı payı, kısmi ödeme ve Katkı payı sekmesi',
-      'Gelir – gider, işler, raporlar (aidat durumu, katkı payı, daire ekstresi) ve Excel / PDF / resim çıktısı',
-      'Apartman yöneticisi işareti ve raporlarda “Hazırlayan”',
-      'Google Drive eşitleme, yedek, devir dosyası, koyu / açık tema, mobil uyumlu görünüm',
-    ]],
+    ['1.0.0', '07.12.2026', []],
   ];
   function viewAyarlar() {
     const st = S.get().settings, th = getTheme();
@@ -1112,7 +1105,7 @@
     const pBak = '<section class="card"><div class="card-h"><b>Yedek</b>' + backupChip(true) + '</div><p class="hint">Daireler, sakinler, sakin geçmişi, gelir-gider, aidat ödemeleri, işler ve ayarların tamamını tek dosya olarak indirir. Dosyayı saklayabilir ya da istatistik/inceleme için paylaşabilirsiniz.</p>' +
       '<div class="actions"><button class="btn primary" data-act="backup-dl">Yedek indir</button><label class="btn ghost filebtn">Yedekten yükle<input type="file" accept=".json,application/json" data-change="import" hidden></label></div></section>';
     const pInst = '<section class="card"><div class="card-h"><b>Uygulamayı cihaza yükle</b></div>' + installCard() + '</section>';
-    const pVer = '<section class="card"><div class="card-h"><b>Sürüm ' + APP_VERSION + '</b></div>' + CHANGELOG.map((c) => '<p class="hint"><b>' + esc(c[0]) + '</b> · ' + esc(c[1]) + '</p><ul class="chlog">' + c[2].map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>').join('') + '</section>';
+    const pVer = '<section class="card"><div class="card-h"><b>Sürüm ' + APP_VERSION + '</b></div><p class="hint">' + esc(CHANGELOG[0][1]) + '</p></section>';
     const body = tab === 'veri' ? '<div class="cols top">' + pDrive + '</div>' + srvCard() + '<div class="cols top">' + pBak + pDev + '</div>'
       : tab === 'kullanicilar' ? usersTab()
       : tab === 'uygulama' ? pTema + pLock + pInst + pVer
