@@ -79,6 +79,8 @@
     else if (f) Object.assign(b, unit(f, false));
     if ((st.iban || st.bankName) && (p.aidat || p.katki)) b.pay = { bank: st.bankName || '', name: st.ibanName || '', iban: st.iban || '' };
     if (p.ozet) { const ms = S.monthSummary(cur); b.bu = { label: S.monthLabel(cur), gelir: ms.gelir, gider: ms.gider, kasa: S.balance(), paid: ms.paid, exp: ms.expected }; }
+    const nts = (Array.isArray(st.notes) ? st.notes : []).filter((n) => n && n.share && n.title).sort((x, y) => (y.pin ? 1 : 0) - (x.pin ? 1 : 0) || (Number(y.u) || 0) - (Number(x.u) || 0)).slice(0, 20);
+    if (nts.length) b.notes = nts.map((n) => ({ t: String(n.title).slice(0, 80), x: String(n.text || '').slice(0, 2000), pin: n.pin ? 1 : 0, at: n.u ? S.isoDate(new Date(Number(n.u))) : '' }));
     if (p.isler) {
       b.isler = S.tasks().map((t) => ({ title: t.title, status: t.status || 'open', priority: t.priority || 'normal', due: t.due || '', doneAt: t.doneAt || '', note: t.note ? String(t.note).slice(0, 600) : '' }));
     }
@@ -100,7 +102,7 @@
   const fmtD = (iso) => (iso ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' + iso.slice(0, 4) : '');
   const fmtT = (ms) => { if (!ms) return ''; const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear(); };
   const ICO = {
-    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', theme: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 000 16z" fill="currentColor"/>', install: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+    not: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', theme: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 000 16z" fill="currentColor"/>', install: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
     aidat: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>',
     katki: '<path d="M9.5 4v11.5a4 4 0 004 4h2M5 11.5l13-3.5M5 15.5l13-3.5"/>',
     isler: '<path d="M14.5 6.5l3 3M4 20l1-4L16 5a2.1 2.1 0 013 3L8 19l-4 1z"/>',
@@ -144,6 +146,7 @@
     if (p.rehber) t.push(['rehber', 'Daire rehberi']);
     if (p.ozet) t.push(['ozet', 'Genel durum']);
     if (p.bildir) t.push(['talep', 'Talepler']);
+    if (b.notes && b.notes.length) t.push(['notlar', 'Bina notları']);
     t.push(['hesap', 'Hesabım']);
     return t;
   }
@@ -329,6 +332,10 @@
         '<div class="rg-name">' + esc(x.name || 'Ev boş') + '</div>' + (x.phone ? '<a class="rg-call" href="tel:' + esc(String(x.phone).replace(/[^\d+]/g, '')) + '">' + ico('phone', 20, 2) + esc(x.phone) + '</a>' : '') +
         kv('Ev sahibi', person(x.ownerName, x.ownerPhone)) + kv('Acil durum kişisi', person(x.emergencyName, x.emergencyPhone)) + kv('Araç plakası', esc(x.plate || '')) + kv('Meslek', esc(x.job || '')) + kv('Giriş tarihi', x.moveIn ? esc(fmtD(x.moveIn)) : '') + '</div>').join('') + '</div>';
     }
+    function viewNotlar(b) {
+      if (!b.notes || !b.notes.length) return backMore() + '<p class="muted">Henüz paylaşılan not yok.</p>';
+      return backMore() + '<p class="muted rs-pad">Yönetimin sakinlerle paylaştığı bilgiler.</p><div class="rs-list">' + b.notes.map((n) => '<div class="rc rs-note"><b class="rc-t">' + (n.pin ? '📌 ' : '') + esc(n.t) + '</b>' + (n.x ? '<div class="rs-nt">' + esc(n.x) + '</div>' : '') + (n.at ? '<small class="rs-prev">Güncelleme: ' + esc(fmtD(n.at)) + '</small>' : '') + '</div>').join('') + '</div>';
+    }
     function viewOzet(b) {
       if (!b.ozet) return '<p class="muted">Bu bölüm sizin için kapalı.</p>';
       const ta = b.ozet.reduce((x, r) => x + r.aidat, 0), tk = b.ozet.reduce((x, r) => x + r.katki, 0);
@@ -373,7 +380,7 @@
       const who = us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no : 'Kullanıcı', nm = us ? '' : b.flat && b.flat.name ? b.flat.name : '';
       const grp = (title, rows) => (rows.filter(Boolean).length ? '<section class="hg"><h4>' + title + '</h4><div class="hg-box">' + rows.filter(Boolean).join('') + '</div></section>' : '');
       return '' +
-        grp('Bilgi', [p.rehber ? row('rehber', 'rehber', 'blue', 'Daire rehberi', 'Komşular ve acil durum numaraları') : '', p.ozet ? row('ozet', 'ozet', 'teal', 'Genel durum', 'Dairelerin borç özeti') : '']) +
+        grp('Bilgi', [b.notes && b.notes.length ? row('notlar', 'not', 'green', 'Bina notları', b.notes.length + ' not · yönetimden duyurular ve bilgiler') : '', p.rehber ? row('rehber', 'rehber', 'blue', 'Daire rehberi', 'Komşular ve acil durum numaraları') : '', p.ozet ? row('ozet', 'ozet', 'teal', 'Genel durum', 'Dairelerin borç özeti') : '']) +
         grp('Uygulama', ['<div id="rs-addrw">' + addRow() + '</div>', '<div class="hg-theme"><span class="hg-ic t-purple">' + ico('theme', 22) + '</span><div class="hg-t"><b>Görünüm</b>' + themeBtns() + '</div></div>']) +
         grp('Hesap', ['<details class="hg-pw"><summary><span class="hg-ic t-amber">' + ico('lock', 22) + '</span><span class="hg-t"><b>Şifre değiştir</b><small>Kullanıcı şifrenizi güncelleyin</small></span>' + ico('chev', 20) + '</summary>' +
           '<form id="rs-pw" class="hg-form">' +
@@ -511,7 +518,7 @@
       if (panel && panel.type === 'claim') body = panelClaim();
       else if (panel && panel.type === 'req') body = panelReq();
       else if (panel && panel.type === 'job') body = panelJob();
-      else body = tab === 'aidat' ? viewAidat(b) : tab === 'katki' ? viewKatki(b) : tab === 'isler' ? viewIsler(b) : tab === 'rehber' ? viewRehber(b) : tab === 'ozet' ? viewOzet(b) : tab === 'talep' ? viewTalep() : viewHesap(sess);
+      else body = tab === 'aidat' ? viewAidat(b) : tab === 'katki' ? viewKatki(b) : tab === 'isler' ? viewIsler(b) : tab === 'rehber' ? viewRehber(b) : tab === 'ozet' ? viewOzet(b) : tab === 'notlar' ? viewNotlar(b) : tab === 'talep' ? viewTalep() : viewHesap(sess);
       const anl = (sess.announces || []).filter((a) => a && a.text), seen = annSeen();
       const an = anl.map((a) => { const id = annId(a), nw = seen.indexOf(id) < 0; return '<div class="rs-ann' + (nw ? ' new' : '') + '" role="note"><b>Duyuru</b> ' + (nw ? '<span class="rs-newc">Yeni</span> ' : '') + esc(a.text) + (a.at ? ' <small>(' + esc(fmtD(String(a.at).slice(0, 10))) + ')</small>' : '') + (nw ? '<button type="button" class="rs-annok" data-annok="' + esc(id) + '">Okudum</button>' : '') + '</div>'; }).join('');
       const fl = flash ? '<p class="' + (flash[0] === '!' ? 'rs-err' : 'rs-ok') + '" role="status">' + esc(flash[0] === '!' ? flash.slice(1) : flash) + '</p>' : '';
@@ -519,8 +526,8 @@
       const sel = showSel ? (hasDebt ? '<div class="dsum"><span>Toplam güncel borç (' + us.length + ' daire)</span><b class="' + (us.reduce((a, x) => a + unitDebt(x), 0) ? 'warn' : '') + '">' + money(us.reduce((a, x) => a + unitDebt(x), 0)) + '</b></div>' : '') +
         '<div class="dsec" role="tablist">' + us.map((x) => '<button type="button" role="tab" data-unit="' + esc(x.fid) + '" class="' + (x.fid === selFid ? 'on' : '') + '">Daire ' + esc(x.flat.no) + (hasDebt ? '<small>' + (x.ow ? 'Ev sahibi · ' : '') + (unitDebt(x) ? 'Borç ' + money(unitDebt(x)) : 'Borç yok') + '</small>' : '') + '</button>').join('') + '</div>' : '';
       const NAV = [['aidat', 'Aidat'], ['katki', 'Katkı payı'], ['isler', 'İşler'], ['talep', 'Talepler'], ['hesap', 'Daha fazla']].filter((t) => tabs.some((x) => x[0] === t[0]));
-      const actTab = tab === 'rehber' || tab === 'ozet' ? 'hesap' : tab;
-      const TITLE = { aidat: 'Aidat', katki: 'Katkı payı', isler: 'İşler', talep: 'Talepler', hesap: 'Daha fazla', rehber: 'Daire rehberi', ozet: 'Genel durum' };
+      const actTab = tab === 'rehber' || tab === 'ozet' || tab === 'notlar' ? 'hesap' : tab;
+      const TITLE = { aidat: 'Aidat', katki: 'Katkı payı', isler: 'İşler', talep: 'Talepler', hesap: 'Daha fazla', rehber: 'Daire rehberi', ozet: 'Genel durum', notlar: 'Bina notları' };
       const htitle = panel && panel.type === 'job' ? 'İş açıklaması' : panel && panel.type === 'claim' ? 'Ödeme bildirimi' : panel && panel.type === 'req' ? 'Yeni talep' : TITLE[tab] || '';
       const sub = '<div class="rs-who"><b>' + esc(us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no + (b.flat.name ? ' · ' + b.flat.name : '') : 'Kullanıcı') + '</b><small>' + (us ? us.length + ' daire · ' : '') + 'Veriler ' + esc(fmtD((b.at || '').slice(0, 10))) + ' tarihli</small></div>';
       const subH = '<div class="rs-who"><b>' + esc(us ? 'Daire ' + us.map((x) => x.flat.no).join(' + ') : b.flat ? 'Daire ' + b.flat.no + (b.flat.name ? ' · ' + b.flat.name : '') : 'Kullanıcı') + '</b><small>' + (us ? us.length + ' daire · ' : '') + 'Kullanıcı adı: ' + esc(sess.user) + '</small></div>';

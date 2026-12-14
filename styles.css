@@ -646,3 +646,15 @@ html.locked #app, html.locked #modal-root, html.locked #toast { display: none !i
 .rs-ann{position:relative}.rs-ann.new{box-shadow:0 0 0 2px rgba(245,176,90,.7)}
 .rs-newc{display:inline-block;background:#e05656;color:#fff;font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;margin-right:2px}
 .rs-annok{display:block;margin-top:8px;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:9px;padding:6px 14px;font-weight:600;cursor:pointer}
+
+/* bina notları */
+.nchips{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}.nchip{padding:6px 13px;border-radius:99px;border:1px solid var(--border2);background:transparent;color:var(--text);font-size:13px;cursor:pointer}
+.nchip.on{background:var(--accent);color:var(--accent-text);border-color:transparent}
+.notes{display:grid}.note{display:block;width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--border);padding:14px 4px;color:inherit;cursor:pointer;font:inherit}
+.note:first-child{border-top:0}.note:hover{background:var(--surface2)}
+.note .nh{display:flex;align-items:center;gap:8px;margin-bottom:4px}.note .nh b{font-size:15px}.note .sp{flex:1}
+.note .tg{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--surface2);color:var(--muted);border:1px solid var(--border);white-space:nowrap}
+.note .tg.s{background:rgba(47,182,124,.16);color:#2fb67c;border-color:rgba(47,182,124,.4)}
+.note .nt{display:block;font-size:13.5px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.note .nd{display:block;font-size:12px;color:var(--muted);margin-top:6px}
+.rs-note{margin-bottom:10px}.rs-nt{white-space:pre-line;overflow-wrap:anywhere;font-size:15px;line-height:1.5;margin:6px 0 8px}

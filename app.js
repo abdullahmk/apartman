@@ -22,10 +22,11 @@
     raporlar: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
     ayarlar: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4',
     more: 'M5 12h.01M12 12h.01M19 12h.01',
+    notlar: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5',
   };
   ICON.bekleyenler = ICON.mesaj;
   const svg = (d, s) => '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
-  const NAV = [['ozet', 'Genel'], ['daireler', 'Daireler'], ['aidat', 'Aidat / Borç'], ['kasa', 'Gelir – Gider'], ['isler', 'İşler'], ['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']];
+  const NAV = [['ozet', 'Genel'], ['daireler', 'Daireler'], ['aidat', 'Aidat / Borç'], ['kasa', 'Gelir – Gider'], ['isler', 'İşler'], ['notlar', 'Bina notları'], ['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']];
   const navItems = () => { const l = NAV.slice(); if (srvCfg().on) l.splice(5, 0, ['bekleyenler', 'Bekleyenler']); return l; };
   const BOTTOM = [['ozet', 'Genel'], ['daireler', 'Daireler'], ['aidat', 'Aidat'], ['kasa', 'Kasa']];
 
@@ -217,7 +218,7 @@
       '<nav aria-label="Ana menü">' + navItems().map((n) => '<a class="nav-item' + (n[0] === r ? ' active' : '') + '" href="#/' + n[0] + '"' + (n[0] === r ? ' aria-current="page"' : '') + '>' + svg(ICON[n[0]], 18) + '<span>' + n[1] + '</span>' + (n[0] === 'bekleyenler' && pendingCount() ? '<b class="nbadge">' + pendingCount() + '</b>' : '') + '</a>').join('') + '</nav>' +
       '<div class="side-foot"><button type="button" class="sync-chip sr-btn" data-act="search-open" aria-label="Ara">' + svg('M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-4.3-4.3', 16) + 'Ara <small>Ctrl K</small></button>' + chip + '</div>';
     $('#topbar').innerHTML = '<div class="tb-name">' + esc(name) + '</div><button type="button" class="tb-sr" data-act="search-open" aria-label="Ara">' + svg('M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-4.3-4.3', 20) + '</button>' + chip;
-    const moreActive = ['isler', 'bekleyenler', 'raporlar', 'ayarlar'].indexOf(r) >= 0, pc = pendingCount();
+    const moreActive = ['isler', 'notlar', 'bekleyenler', 'raporlar', 'ayarlar'].indexOf(r) >= 0, pc = pendingCount();
     $('#bottombar').innerHTML = BOTTOM.map((n) => '<a class="bb-item' + (n[0] === r ? ' active' : '') + '" href="#/' + n[0] + '">' + svg(ICON[n[0]], 22) + '<span>' + n[1] + '</span></a>').join('') +
       '<button class="bb-item' + (moreActive ? ' active' : '') + '" data-act="more">' + svg(ICON.more, 22) + '<span>Daha fazla</span>' + (pc ? '<b class="nbadge">' + pc + '</b>' : '') + '</button>';
   }
@@ -243,11 +244,13 @@
     const fl = S.flats().filter((f) => [f.no, f.name, f.ownerName, f.phone, f.ownerPhone, f.plate, f.job, f.emergencyName].some(has)).slice(0, 6);
     const us = S.users().filter((u) => has(u.username)).slice(0, 4);
     const tx = S.txs().filter((t) => [t.description, t.category].some(has)).slice(0, 6);
+    const nt = notesList().filter((n) => [n.title, n.text].some(has)).slice(0, 4);
     const grp = (t, rows) => (rows.length ? '<h4 class="sr-h">' + t + '</h4>' + rows.join('') : '');
     const out = grp('Daireler', fl.map((f) => '<button type="button" class="lrow" data-act="sr-flat" data-id="' + f.id + '"><span class="who"><b>Daire ' + esc(f.no) + (who(f) ? ' · ' + esc(who(f)) : '') + '</b><small>' + esc(f.name ? f.role : 'Ev boş') + (f.phone ? ' · ' + esc(f.phone) : '') + '</small></span><span class="tag">Daire</span></button>')) +
       grp('Kullanıcılar', us.map((u) => { const fl2 = userFlats(u); return '<button type="button" class="lrow" data-act="sr-user" data-id="' + u.id + '"><span class="who"><b>@' + esc(u.username) + '</b><small>' + esc(u.role) + (fl2.length ? ' · Daire ' + fl2.map((x) => x.no).join(' + ') : '') + '</small></span><span class="tag">Kullanıcı</span></button>'; })) +
       grp('İşlemler', tx.map((t) => '<button type="button" class="lrow" data-act="sr-tx" data-id="' + t.id + '"><span class="who"><b>' + esc(t.description || t.category) + '</b><small>' + esc(fmtDate(t.date)) + ' · ' + esc(t.category) + '</small></span><span class="amt ' + (t.type === 'gelir' ? 'in' : 'out') + '">' + (t.type === 'gelir' ? '+' : '−') + money(t.amount) + '</span></button>'));
-    return out || '<p class="empty">“' + esc(q) + '” için sonuç yok.</p>';
+    const out2 = out + grp('Notlar', nt.map((n) => '<button type="button" class="lrow" data-act="sr-note" data-id="' + esc(n.id) + '"><span class="who"><b>' + esc(n.title) + '</b><small>' + esc((n.text || '').slice(0, 70)) + '</small></span><span class="tag">Not</span></button>'));
+    return out2 || '<p class="empty">“' + esc(q) + '” için sonuç yok.</p>';
   }
   function openSearch() {
     openModal('<h2>Ara</h2><div class="searchbox"><input type="search" id="gs-q" placeholder="Daire, isim, kullanıcı, plaka, işlem…" autocomplete="off"></div><div id="gs-res">' + searchHtml('') + '</div><div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Kapat</button></div>');
@@ -965,7 +968,35 @@
       '<label class="f">Bitiş tarihi (isteğe bağlı)<input type="date" name="until" value="' + esc(a ? a.until || '' : '') + '"></label>' +
       '<p class="hint">Tarih boş bırakılırsa duyuru siz kaldırana kadar görünür. Tarih verirseniz o günün sonunda kendiliğinden kalkar.</p>' +
       '<div class="actions"><span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button><button class="btn primary">Yayınla</button></div></form>';
-  }  function viewBekleyenler() {
+  }  /* ---------- Bina notları ---------- */
+  const notesList = () => { const l = (S.get().settings || {}).notes; return Array.isArray(l) ? l : []; };
+  const noteSorted = () => notesList().slice().sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (Number(b.u) || 0) - (Number(a.u) || 0));
+  const noteStamp = (ms) => { if (!ms) return ''; const d = new Date(Number(ms)); return fmtDate(S.isoDate(d)); };
+  function noteListHtml() {
+    const q = String(ui.noteQ || '').trim().toLocaleLowerCase('tr'), f = ui.noteF || 'all';
+    const l = noteSorted().filter((n) => f === 'all' || (f === 'pin' && n.pin) || (f === 'share' && n.share)).filter((n) => !q || (n.title + ' ' + n.text).toLocaleLowerCase('tr').indexOf(q) >= 0);
+    if (!l.length) return '<p class="empty">' + (notesList().length ? 'Bu süzgeçle eşleşen not yok.' : 'Henüz not yok. “+ Not ekle” ile başlayın; örneğin asansör firması, sigorta poliçesi, kazan bakımı.') + '</p>';
+    return l.map((n) => '<button type="button" class="note" data-act="note-edit" data-id="' + esc(n.id) + '"><span class="nh">' + (n.pin ? '<span class="pin" title="Sabit">📌</span>' : '') + '<b>' + esc(n.title) + '</b><span class="sp"></span><span class="tg' + (n.share ? ' s' : '') + '">' + (n.share ? 'Sakinlere açık' : 'Yalnızca yönetici') + '</span></span>' +
+      (n.text ? '<span class="nt">' + esc(n.text) + '</span>' : '') + '<span class="nd">Düzenlendi ' + esc(noteStamp(n.u)) + '</span></button>').join('');
+  }
+  function viewNotlar() {
+    const all = notesList(), f = ui.noteF || 'all';
+    const chips = [['all', 'Tümü · ' + all.length], ['pin', 'Sabitlenen · ' + all.filter((n) => n.pin).length], ['share', 'Sakinlere açık · ' + all.filter((n) => n.share).length]];
+    return head('Bina notları', 'Genel bina bilgileri ve hatırlatmalar', '<button class="btn primary" data-act="note-new">+ Not ekle</button>') +
+      '<section class="card"><div class="toolbar"><input type="search" id="note-q" aria-label="Notlarda ara" placeholder="Notlarda ara…" value="' + esc(ui.noteQ || '') + '"></div>' +
+      '<div class="nchips" role="group" aria-label="Süzgeç">' + chips.map((c) => '<button type="button" class="nchip' + (f === c[0] ? ' on' : '') + '" data-act="note-f" data-v="' + c[0] + '" aria-pressed="' + (f === c[0]) + '">' + esc(c[1]) + '</button>').join('') + '</div>' +
+      '<div id="note-list" class="notes">' + noteListHtml() + '</div></section>';
+  }
+  function noteForm(n) {
+    return '<form data-form="note" data-id="' + (n ? esc(n.id) : '') + '"><h2>' + (n ? 'Notu düzenle' : 'Not ekle') + '</h2>' +
+      '<label class="f">Başlık<input name="title" maxlength="80" required value="' + esc(n ? n.title : '') + '"></label>' +
+      '<label class="f">Not<textarea name="text" rows="7" maxlength="2000">' + esc(n ? n.text : '') + '</textarea></label>' +
+      '<label class="chk"><input type="checkbox" name="pin"' + (n && n.pin ? ' checked' : '') + '> Başa sabitle</label>' +
+      '<label class="chk"><input type="checkbox" name="share"' + (n && n.share ? ' checked' : '') + '> Sakinler de görsün <small class="muted">(sakin ekranında Daha fazla › Bina notları)</small></label>' +
+      '<p class="hint">Varsayılan olarak notları yalnızca siz görürsünüz. “Sakinler de görsün” işaretli notlar sakinlerde salt okunur görünür; en fazla 20 not paylaşılabilir.</p>' +
+      '<div class="actions">' + (n ? '<button type="button" class="btn ghost danger" data-act="note-del" data-id="' + esc(n.id) + '">Sil</button>' : '') + '<span class="spacer"></span><button type="button" class="btn ghost" data-act="modal-close">Vazgeç</button><button class="btn primary">Kaydet</button></div></form>';
+  }
+  function viewBekleyenler() {
     const cfg = srvCfg(), L = srv.list;
     const hd = head('Bekleyenler', 'Sakinlerin ödeme bildirimleri ve talepleri', '<button class="btn ghost" data-act="srv-refresh">Yenile</button>');
     if (!cfg.on) return hd + '<section class="card"><p class="empty">Sunucu bağlı değil. Ayarlar → Veri bölümünden sunucuyu kurun.</p></section>';
@@ -1076,9 +1107,6 @@
       '<label class="f">Hesap sahibi<input name="ibanName" value="' + esc(st.ibanName || '') + '" autocomplete="off" placeholder="Örn. Deniz Apartmanı Yönetimi"></label>' +
       '<label class="f">IBAN<input name="iban" value="' + esc(fmtIban(st.iban || '')) + '" autocomplete="off" autocapitalize="characters" placeholder="TR00 0000 0000 0000 0000 0000 00"></label>' +
       '<div class="actions"><span class="spacer"></span><button class="btn primary">Kaydet</button></div></form></section>';
-    const pRem = '<section class="card grow1"><div class="card-h"><b>Hatırlatma</b></div><form data-form="reminder"><div class="two"><label class="f">Her ayın şu günü<input type="number" name="reminderDay" min="1" max="28" value="' + esc(st.reminderDay) + '"></label><span></span></div>' +
-      '<p class="hint">O günden sonra uygulamayı açtığınızda, borçlu varsa en üstte uyarı çıkar. Telefonunuza da alarm istiyorsanız takvim etkinliği ekleyin.</p>' +
-      '<div class="actions"><button type="button" class="btn ghost" data-act="ics">Takvime ekle</button><span class="spacer"></span><button class="btn primary">Kaydet</button></div></form></section>';
     const pDev = '<section class="card grow1"><div class="card-h"><b>Yönetimi devret</b></div><p class="hint">Yönetici değişirse tüm kayıtlar tek bir devir dosyasına aktarılır. Yeni yönetici uygulamayı açıp dosyayı yükler, veriler kendi Google Drive hesabına geçer.</p>' +
       '<div class="actions"><button class="btn primary" data-act="export">Devir dosyası oluştur</button><label class="btn ghost filebtn">Devir dosyasından yükle<input type="file" accept=".json,application/json" data-change="import" hidden></label></div></section>';
     const pBak = '<section class="card"><div class="card-h"><b>Yedek</b>' + backupChip(true) + '</div><p class="hint">Daireler, sakinler, sakin geçmişi, gelir-gider, aidat ödemeleri, işler ve ayarların tamamını tek dosya olarak indirir. Dosyayı saklayabilir ya da istatistik/inceleme için paylaşabilirsiniz.</p>' +
@@ -1087,13 +1115,13 @@
     const pVer = '<section class="card"><div class="card-h"><b>Sürüm ' + APP_VERSION + '</b></div>' + CHANGELOG.map((c) => '<p class="hint"><b>' + esc(c[0]) + '</b> · ' + esc(c[1]) + '</p><ul class="chlog">' + c[2].map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>').join('') + '</section>';
     const body = tab === 'veri' ? '<div class="cols top">' + pDrive + '</div>' + srvCard() + '<div class="cols top">' + pBak + pDev + '</div>'
       : tab === 'kullanicilar' ? usersTab()
-      : tab === 'uygulama' ? pVer + pInst
-      : pTema + pLock + '<div class="cols top">' + pApt + pRem + '</div>' + pPay;
+      : tab === 'uygulama' ? pTema + pLock + pInst + pVer
+      : '<div class="cols top">' + pApt + pPay + '</div>';
     return head('Ayarlar') +
       '<div class="tabsw no-print" role="tablist">' + AY_TABS.map((t) => '<button type="button" role="tab" class="' + (tab === t[0] ? 'on' : '') + '" data-act="ayar-tab" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + body;
   }
 
-  const VIEWS = { ozet: viewOzet, daireler: viewDaireler, kasa: viewKasa, aidat: viewAidat, isler: viewIsler, bekleyenler: viewBekleyenler, raporlar: viewRaporlar, ayarlar: viewAyarlar };
+  const VIEWS = { ozet: viewOzet, daireler: viewDaireler, kasa: viewKasa, aidat: viewAidat, isler: viewIsler, notlar: viewNotlar, bekleyenler: viewBekleyenler, raporlar: viewRaporlar, ayarlar: viewAyarlar };
 
   /* ---------- modal ---------- */
   function openModal(html, o) {
@@ -1126,6 +1154,15 @@
       const nu = S.updateUser(u.id, { pv, resName: flatsSig(u) });
       S.addLog('Şifre sıfırlandı: @' + u.username);
       closeModal(); render(); credsModal('Şifre sıfırlandı', nu, pw);
+    },
+    note(fd, form) {
+      const title = String(fd.get('title') || '').trim(), text = String(fd.get('text') || '').trim(), id = form.dataset.id, l = notesList().slice();
+      if (!title) return toast('Başlık yazın.');
+      const o = { id: id || 'n' + Date.now().toString(36), title, text, pin: !!fd.get('pin'), share: !!fd.get('share'), u: Date.now() };
+      const others = l.filter((x) => x.id !== o.id);
+      if (!id && l.length >= 100) return toast('En fazla 100 not olabilir.');
+      if (o.share && others.filter((x) => x.share).length >= 20) return toast('En fazla 20 not sakinlere açılabilir. Önce birini kapatın.');
+      others.push(o); S.updateSettings({ notes: others }); closeModal(); render(); toast('Not kaydedildi.'); srvSchedule();
     },
     announce(fd, form) {
       const text = String(fd.get('text') || '').trim(), until = String(fd.get('until') || ''), id = form.dataset.id, l = announceList().slice();
@@ -1241,7 +1278,6 @@
       S.updateSettings({ bankName: String(fd.get('bankName') || '').trim(), ibanName: String(fd.get('ibanName') || '').trim(), iban });
       render(); toast('Ödeme bilgileri kaydedildi.'); srvSchedule();
     },
-    reminder(fd) { S.updateSettings({ reminderDay: Math.max(1, Math.min(28, parseInt(fd.get('reminderDay'), 10) || 6)) }); render(); toast('Hatırlatma günü kaydedildi'); },
     histadd(fd, form) {
       const f = S.flatById(form.dataset.id);
       if (!f) return;
@@ -1370,17 +1406,6 @@
     if ($('#modal-root').firstChild) return;
     render();
   }
-  function icsText() {
-    const day = S.get().settings.reminderDay || 6, now = new Date();
-    let d = new Date(now.getFullYear(), now.getMonth(), day);
-    if (d < now) d = new Date(now.getFullYear(), now.getMonth() + 1, day);
-    const ds = d.getFullYear() + S.pad(d.getMonth() + 1) + S.pad(d.getDate());
-    const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-    const url = location.href.split('#')[0];
-    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Apartman Yonetimi//TR', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:aidat-hatirlatma@apartman-yonetimi', 'DTSTAMP:' + stamp,
-      'DTSTART:' + ds + 'T100000', 'DTEND:' + ds + 'T103000', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=' + day, 'SUMMARY:Aidat kontrolü',
-      'DESCRIPTION:Apartman Yönetimi uygulamasını açıp Aidat / Borç bölümüne bakın. ' + url, 'BEGIN:VALARM', 'TRIGGER:PT0S', 'ACTION:DISPLAY', 'DESCRIPTION:Aidat kontrolü', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-  }
   async function acctSwitch() {
     try {
       const prev = D.state().email;
@@ -1400,7 +1425,7 @@
     'modal-close': () => closeModal(),
     backdrop(el, e) { if (e.target === el && !$('#modal-root').dataset.locked) closeModal(); },
     more() {
-      openModal('<h2>Daha fazla</h2><div class="choices">' + [['isler', 'İşler']].concat(srvCfg().on ? [['bekleyenler', 'Bekleyenler' + (pendingCount() ? ' (' + pendingCount() + ')' : '')]] : [], [['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']]).map((n) => '<a class="choice" href="#/' + n[0] + '" data-act="modal-close"><b>' + n[1] + '</b></a>').join('') + '</div>', { noFocus: true });
+      openModal('<h2>Daha fazla</h2><div class="choices">' + [['isler', 'İşler'], ['notlar', 'Bina notları']].concat(srvCfg().on ? [['bekleyenler', 'Bekleyenler' + (pendingCount() ? ' (' + pendingCount() + ')' : '')]] : [], [['raporlar', 'Raporlar'], ['ayarlar', 'Ayarlar']]).map((n) => '<a class="choice" href="#/' + n[0] + '" data-act="modal-close"><b>' + n[1] + '</b></a>').join('') + '</div>', { noFocus: true });
     },
     'sync-chip'() { const di = D.state(); if (!di.configured || !di.email) { location.hash = '#/ayarlar'; return; } doSync(true); },
     'drive-connect': async () => {
@@ -1417,7 +1442,6 @@
     'lock-set'() { APT.lock.dialog('set', () => { toast('Uygulama kilidi açıldı.'); render(); }); },
     'lock-change'() { APT.lock.dialog('change', () => { toast('Şifre değiştirildi.'); render(); }); },
     'lock-off'() { APT.lock.dialog('off', () => { toast('Kilit kapatıldı.'); render(); }); },
-    ics() { downloadFile('aidat-hatirlatma.ics', icsText(), 'text/calendar'); toast('Takvim dosyası indirildi; açıp takvime ekleyin.'); },
     'backup-dl'() { S.updateSettings({ lastBackup: Date.now() }); downloadFile('apartman-yedek-' + S.isoDate(S.clock.today()) + '.json', S.exportData(), 'application/json'); toast('Yedek dosyası indirildi.'); },
     export() { S.updateSettings({ lastBackup: Date.now() }); downloadFile('apartman-devir-' + S.isoDate(S.clock.today()) + '.json', S.exportData(), 'application/json'); toast('Devir dosyası oluşturuldu.'); },
     'flat-change'(el) { openModal(moveForm(S.flatById(el.dataset.id))); },
@@ -1441,6 +1465,14 @@
     'sr-user'(el) { const u = S.userById(el.dataset.id); if (u) openModal(userForm(u)); },
     'sr-tx'(el) { const t = S.txs().find((x) => x.id === el.dataset.id); if (t) openModal(txFormHtml(t, true)); },
     'user-edit'(el) { const u = S.userById(el.dataset.id); if (u) openModal(userForm(u)); },
+    'note-new'() { openModal(noteForm(null)); },
+    'note-edit'(el) { const n = notesList().find((x) => x.id === el.dataset.id); if (n) openModal(noteForm(n)); },
+    'note-f'(el) { ui.noteF = el.dataset.v; render(); },
+    'note-del'(el) {
+      const n = notesList().find((x) => x.id === el.dataset.id); if (!n) return;
+      if (window.confirm('“' + n.title + '” notu silinsin mi?')) { S.updateSettings({ notes: notesList().filter((x) => x.id !== n.id) }); closeModal(); render(); toast('Not silindi.'); srvSchedule(); }
+    },
+    'sr-note'(el) { const n = notesList().find((x) => x.id === el.dataset.id); if (n) openModal(noteForm(n)); },
     'user-del'(el) {
       const u = S.userById(el.dataset.id); if (!u) return;
       if (window.confirm('@' + u.username + ' kullanıcısı silinsin mi?')) { S.removeUser(u.id); S.addLog('Kullanıcı silindi: @' + u.username); closeModal(); render(); toast('Kullanıcı silindi.'); }
@@ -1718,6 +1750,7 @@
     else if (t.id === 'aidat-q') { ui.aidatSearch = t.value; if (aidatRows) $('#aidat-body').innerHTML = aidatRows(); }
     else if (t.id === 'task-q') { ui.taskSearch = t.value; $('#task-list').innerHTML = taskListHtml(); }
     else if (t.id === 'gs-q') { const r = document.getElementById('gs-res'); if (r) r.innerHTML = searchHtml(t.value); }
+    else if (t.id === 'note-q') { ui.noteQ = t.value; const nl = document.getElementById('note-list'); if (nl) nl.innerHTML = noteListHtml(); }
     else if (t.id === 'kasa-q') { ui.kasaSearch = t.value; $('#kasa-list').innerHTML = kasaListHtml(); }
   });
   document.addEventListener('keydown', (e) => {
