@@ -1105,7 +1105,7 @@
     const pBak = '<section class="card"><div class="card-h"><b>Yedek</b>' + backupChip(true) + '</div><p class="hint">Daireler, sakinler, sakin geçmişi, gelir-gider, aidat ödemeleri, işler ve ayarların tamamını tek dosya olarak indirir. Dosyayı saklayabilir ya da istatistik/inceleme için paylaşabilirsiniz.</p>' +
       '<div class="actions"><button class="btn primary" data-act="backup-dl">Yedek indir</button><label class="btn ghost filebtn">Yedekten yükle<input type="file" accept=".json,application/json" data-change="import" hidden></label></div></section>';
     const pInst = '<section class="card"><div class="card-h"><b>Uygulamayı cihaza yükle</b></div>' + installCard() + '</section>';
-    const pVer = '<section class="card"><div class="card-h"><b>Sürüm ' + APP_VERSION + '</b></div><p class="hint">' + esc(CHANGELOG[0][1]) + '</p></section>';
+    const pVer = '<section class="card"><div class="card-h"><b>Sürüm ' + APP_VERSION + '</b></div><p class="hint">' + esc(CHANGELOG[0][1]) + '</p><button class="btn ghost" data-act="app-reload">Güncellemeleri denetle ve yenile</button></section>';
     const body = tab === 'veri' ? '<div class="cols top">' + pDrive + '</div>' + srvCard() + '<div class="cols top">' + pBak + pDev + '</div>'
       : tab === 'kullanicilar' ? usersTab()
       : tab === 'uygulama' ? pTema + pLock + pInst + pVer
@@ -1454,6 +1454,7 @@
       el.parentNode.insertAdjacentHTML('beforeend', '<div class="umenu" role="menu"><button type="button" role="menuitem" data-act="user-edit" data-id="' + u.id + '">Düzenle</button><button type="button" role="menuitem" data-act="user-toggle" data-id="' + u.id + '">' + (isActive(u) ? 'Pasifleştir' : 'Etkinleştir') + '</button><button type="button" role="menuitem" data-act="user-reset" data-id="' + u.id + '">Şifre sıfırla</button></div>');
     },
     'search-open'() { openSearch(); },
+    'app-reload'() { hardReload(); },
     'sr-flat'(el) { const f = S.flatById(el.dataset.id); if (f) openModal(flatForm(f)); },
     'sr-user'(el) { const u = S.userById(el.dataset.id); if (u) openModal(userForm(u)); },
     'sr-tx'(el) { const t = S.txs().find((x) => x.id === el.dataset.id); if (t) openModal(txFormHtml(t, true)); },
@@ -1778,10 +1779,37 @@
     setTimeout(() => { if (srvCfg().on) srvPush(false).then(() => srvRefresh()); }, 1200);
   }
 
+  function hardReload() {
+    toast('Yenileniyor…');
+    const done = () => location.reload();
+    const clr = () => (window.caches ? caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))) : Promise.resolve());
+    const reg = 'serviceWorker' in navigator ? navigator.serviceWorker.getRegistrations().then((rs) => Promise.all(rs.map((r) => r.unregister()))) : Promise.resolve();
+    Promise.all([reg, clr()]).then(done, done);
+  }
+  APT.hardReload = hardReload;
+  (function pullToRefresh() {
+    let y0 = null, ind = null;
+    const top = () => (document.scrollingElement ? document.scrollingElement.scrollTop : 0) <= 0;
+    const blocked = (t) => t.closest && t.closest('.backdrop, .sheet, textarea, input, select, .utw, [class^=lk], [id^=lk]');
+    document.addEventListener('touchstart', (e) => { y0 = (e.touches.length === 1 && top() && !blocked(e.target)) ? e.touches[0].clientY : null; }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (y0 == null) return;
+      const d = e.touches[0].clientY - y0;
+      if (d > 20) {
+        if (!ind) { ind = document.createElement('div'); ind.className = 'ptr'; document.body.appendChild(ind); }
+        ind.textContent = d > 110 ? 'Bırakın, yenilensin' : 'Yenilemek için aşağı çekin';
+        ind.style.transform = 'translate(-50%,' + Math.min(d, 130) / 2 + 'px)';
+      }
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (y0 != null && e.changedTouches[0].clientY - y0 > 110) hardReload();
+      if (ind) { ind.remove(); ind = null; } y0 = null;
+    }, { passive: true });
+  })();
   applyTheme(getTheme());
   APT.app = { render, ui, openModal, closeModal, toast, ACTS, FORMS };
   if (residentMode) { APT.sakin.mount(); } else if (APT.lock && APT.lock.enabled()) { APT.lock.show(() => render()); } else render();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js').then((r) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
   }
 })();

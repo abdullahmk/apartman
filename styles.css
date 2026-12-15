@@ -658,3 +658,11 @@ html.locked #app, html.locked #modal-root, html.locked #toast { display: none !i
 .note .nt{display:block;font-size:13.5px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
 .note .nd{display:block;font-size:12px;color:var(--muted);margin-top:6px}
 .rs-note{margin-bottom:10px}.rs-nt{white-space:pre-line;overflow-wrap:anywhere;font-size:15px;line-height:1.5;margin:6px 0 8px}
+
+.ptr{position:fixed;top:0;left:50%;transform:translate(-50%,0);z-index:9999;background:var(--surface);color:var(--text);border:1px solid var(--border2);border-radius:20px;padding:8px 14px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;margin-top:calc(env(safe-area-inset-top) + 4px)}
+
+/* iOS: tarih/ay alanları kendi boyutuna kaçmasın, diğer alanlarla aynı ölçüde dursun */
+input[type=date], input[type=month], input[type=time] { -webkit-appearance: none; appearance: none; display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: 44px; height: 44px; line-height: 1.2; text-align: left; }
+input[type=date]::-webkit-date-and-time-value, input[type=month]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; margin: 0; }
+input[type=date]::-webkit-datetime-edit, input[type=month]::-webkit-datetime-edit { padding: 0; }
+.f > input, .f > select { box-sizing: border-box; min-width: 0; }
